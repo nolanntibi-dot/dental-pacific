@@ -362,6 +362,12 @@ async function main() {
     assert.strictEqual(order.tracking_number, "6A12345678901");
   });
 
+  await check("bon de livraison PDF généré pour l'équipe", async () => {
+    const res = await staff.get(`/equipe/commandes/${orderReference}/bon-livraison.pdf`);
+    assert.strictEqual(res.status, 200);
+    assert.ok(res.text.startsWith("%PDF"), "le fichier servi n'est pas un PDF");
+  });
+
   await check("URL de suivi non https refusée", async () => {
     const res = await staff.post(`/equipe/commandes/${orderReference}/expedition`, {
       carrier: "Colissimo",

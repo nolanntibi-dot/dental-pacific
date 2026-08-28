@@ -248,9 +248,11 @@ function orderDetail(ctx, { order, items, events, invoice, message, error }) {
 
             <hr style="border:0;border-top:1px solid var(--line)">
 
+            <a class="btn secondary full-btn" style="text-align:center;display:block" href="/equipe/commandes/${esc(order.reference)}/bon-livraison.pdf" target="_blank" rel="noopener">Bon de livraison (PDF)</a>
+
             ${invoice
-              ? `<a class="btn secondary full-btn" style="text-align:center;display:block" href="/equipe/factures/${esc(invoice.number)}.pdf">Facture ${esc(invoice.number)}</a>`
-              : `<form method="post" action="/equipe/commandes/${esc(order.reference)}/facture">${csrf}
+              ? `<a class="btn secondary full-btn" style="text-align:center;display:block;margin-top:10px" href="/equipe/factures/${esc(invoice.number)}.pdf">Facture ${esc(invoice.number)}</a>`
+              : `<form method="post" action="/equipe/commandes/${esc(order.reference)}/facture" style="margin-top:10px">${csrf}
                    <button class="btn secondary" type="submit">Générer la facture</button>
                  </form>`}
 

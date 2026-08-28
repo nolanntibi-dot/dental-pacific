@@ -8,6 +8,44 @@
 
   var csrf = document.body.getAttribute("data-csrf") || "";
 
+  // --- menu mobile ------------------------------------------------------------
+
+  var mobileNav = document.getElementById("mobileNav");
+  var navOverlay = document.querySelector(".nav-overlay");
+  var navToggleBtn = document.querySelector(".nav-toggle");
+
+  function setMobileNav(open) {
+    if (!mobileNav) return;
+    mobileNav.classList.toggle("open", open);
+    if (navOverlay) navOverlay.classList.toggle("open", open);
+    if (navToggleBtn) navToggleBtn.setAttribute("aria-expanded", String(open));
+    mobileNav.setAttribute("aria-hidden", String(!open));
+    document.body.style.overflow = open ? "hidden" : "";
+    if (open) {
+      var firstLink = mobileNav.querySelector("a");
+      if (firstLink) firstLink.focus();
+    } else if (navToggleBtn) {
+      navToggleBtn.focus();
+    }
+  }
+
+  document.addEventListener("click", function (event) {
+    if (event.target.closest("[data-nav-toggle]")) {
+      setMobileNav(!mobileNav.classList.contains("open"));
+      return;
+    }
+    // Un lien cliqué à l'intérieur du panneau referme le menu.
+    if (mobileNav && mobileNav.classList.contains("open") && event.target.closest("#mobileNav a")) {
+      setMobileNav(false);
+    }
+  });
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && mobileNav && mobileNav.classList.contains("open")) {
+      setMobileNav(false);
+    }
+  });
+
   // --- notifications --------------------------------------------------------
 
   var toastTimer = null;

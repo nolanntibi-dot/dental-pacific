@@ -169,6 +169,92 @@ function buildInvoice({ invoice, order, items, customer }) {
   });
 }
 
+/**
+ * Bon de livraison : document opérationnel pour l'équipe qui prépare le
+ * colis. Pas de prix (ce n'est pas la facture), une colonne à cocher pour la
+ * vérification physique des références. Généré à la volée, jamais persisté :
+ * contrairement à la facture, ce n'est pas une pièce comptable numérotée.
+ */
+function buildPackingSlip({ order, items }) {
+  const doc = new PDFDocument({ size: "A4", margin: 48 });
+  const co = config.company;
+  const pageWidth = doc.page.width - 96;
+  const shipping = safeJson(order.shipping_json);
+
+  doc.fillColor(NAVY).font("Helvetica-Bold").fontSize(20).text(co.name, 48, 48);
+  doc.font("Helvetica").fontSize(9).fillColor(SLATE);
+  doc.text(`${co.address} — ${co.postalCode} ${co.city}`, 48, 74);
+  doc.text(`${co.email} · ${co.phone}`);
+
+  doc.font("Helvetica-Bold").fontSize(16).fillColor(NAVY);
+  doc.text("BON DE LIVRAISON", 300, 48, { width: 246, align: "right" });
+  doc.font("Helvetica").fontSize(10).fillColor(SLATE);
+  doc.text(`Commande ${order.reference}`, 300, 72, { width: 246, align: "right" });
+  doc.text(`Préparé le ${frDate()}`, 300, 86, { width: 246, align: "right" });
+  if (order.carrier) doc.text(`Transporteur : ${order.carrier}`, 300, 100, { width: 246, align: "right" });
+
+  let y = 140;
+  doc.moveTo(48, y).lineTo(48 + pageWidth, y).strokeColor(LINE).lineWidth(1).stroke();
+  y += 18;
+
+  doc.fillColor(NAVY).font("Helvetica-Bold").fontSize(9).text("LIVRER À", 48, y);
+  doc.font("Helvetica").fontSize(11).fillColor(NAVY);
+  doc.text(shipping.recipient || order.customer_name, 48, y + 16, { width: 320 });
+  doc.font("Helvetica").fontSize(10).fillColor(SLATE);
+  if (shipping.line1) doc.text(shipping.line1, { width: 320 });
+  if (shipping.line2) doc.text(shipping.line2, { width: 320 });
+  if (shipping.postal_code) doc.text(`${shipping.postal_code} ${shipping.city || ""}`, { width: 320 });
+  if (shipping.country) doc.text(shipping.country, { width: 320 });
+  if (order.customer_phone) doc.text(`Tél. ${order.customer_phone}`, { width: 320 });
+
+  y = Math.max(doc.y, y + 100) + 20;
+  const cols = { check: 48, ref: 90, name: 180, qty: 500 };
+  doc.rect(48, y - 6, pageWidth, 22).fill(NAVY);
+  doc.fillColor("#ffffff").font("Helvetica-Bold").fontSize(9);
+  doc.text("", cols.check + 6, y);
+  doc.text("RÉF.", cols.ref, y);
+  doc.text("DÉSIGNATION", cols.name, y);
+  doc.text("QTÉ", cols.qty, y, { width: 46, align: "right" });
+  y += 26;
+
+  doc.font("Helvetica").fontSize(10).fillColor(NAVY);
+  for (const item of items) {
+    if (y > 700) {
+      doc.addPage();
+      y = 60;
+    }
+    doc.rect(cols.check + 4, y - 2, 14, 14).strokeColor(SLATE).lineWidth(1).stroke();
+    doc.fillColor(SLATE).fontSize(9).text(item.ref, cols.ref, y, { width: 84 });
+    const label = item.variant_label && item.variant_label !== "Standard"
+      ? `${item.name} — ${item.variant_label}`
+      : item.name;
+    doc.fillColor(NAVY).fontSize(10).text(label, cols.name, y, { width: 300 });
+    doc.text(String(item.qty), cols.qty, y, { width: 46, align: "right" });
+    y = Math.max(y + 20, doc.y + 6);
+    doc.moveTo(48, y - 6).lineTo(48 + pageWidth, y - 6).strokeColor(LINE).stroke();
+  }
+
+  y += 30;
+  if (y > 680) {
+    doc.addPage();
+    y = 60;
+  }
+  doc.font("Helvetica").fontSize(9).fillColor(SLATE);
+  doc.text(`Total : ${items.reduce((n, i) => n + i.qty, 0)} article(s) sur ${items.length} référence(s).`, 48, y, {
+    width: pageWidth
+  });
+  y += 40;
+  doc.text("Préparé par : _______________________        Vérifié par : _______________________", 48, y);
+  y += 30;
+  if (order.customer_note) {
+    doc.font("Helvetica-Bold").fontSize(9).fillColor(NAVY).text("Note client :", 48, y);
+    doc.font("Helvetica").fontSize(9).fillColor(SLATE).text(order.customer_note, 48, y + 14, { width: pageWidth });
+  }
+
+  doc.end();
+  return doc;
+}
+
 function safeJson(value) {
   try {
     return JSON.parse(value || "{}");
@@ -177,4 +263,4 @@ function safeJson(value) {
   }
 }
 
-module.exports = { buildInvoice, INVOICE_DIR };
+module.exports = { buildInvoice, buildPackingSlip, INVOICE_DIR };

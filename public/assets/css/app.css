@@ -417,11 +417,29 @@ body.bo { background: var(--warm); }
 }
 
 .bo-nav-link {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   padding: 9px 12px;
   color: #dce6f5;
   font-size: 13.5px;
   border-left: 2px solid transparent;
+}
+
+.bo-nav-badge {
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--gold);
+  color: var(--navy);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .bo-nav-link:hover { background: rgba(255, 255, 255, .07); color: #fff; }
@@ -628,3 +646,148 @@ button.filter {
 }
 
 .product-back:hover { color: var(--navy); }
+
+/* --- menu mobile -----------------------------------------------------------
+   Le design d'origine masque .main-nav sous 1120px sans rien pour la
+   remplacer (vérifié : le même défaut existait déjà sur le site récupéré).
+   Bouton hamburger + panneau coulissant, cohérents avec le panier existant. */
+
+.nav-toggle {
+  display: none;
+  width: 40px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--navy);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.nav-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(4, 17, 38, .32);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s ease;
+}
+
+.nav-overlay.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.mobile-nav-panel {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 90;
+  width: min(320px, 84vw);
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-right: 1px solid var(--line);
+  transform: translateX(-100%);
+  transition: transform .24s ease;
+}
+
+.mobile-nav-panel.open {
+  transform: translateX(0);
+}
+
+.mobile-nav-head {
+  min-height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 20px;
+  padding-top: max(0px, env(safe-area-inset-top, 0px));
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+.mobile-nav-title {
+  font-family: var(--serif);
+  font-size: 20px;
+  color: var(--navy);
+}
+
+.mobile-nav-close {
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--navy);
+  cursor: pointer;
+}
+
+.mobile-nav-links {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 8px 0;
+}
+
+.mobile-nav-links a {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+  color: var(--navy);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.mobile-nav-links a:active {
+  background: var(--warm);
+}
+
+@media (max-width: 1120px) {
+  .nav-toggle {
+    display: inline-flex;
+  }
+
+  /* header-inner passe de 3 groupes (marque / nav / actions) à 2 (marque /
+     actions) une fois .main-nav masqué : on regroupe le bouton et la marque
+     à gauche plutôt que de laisser space-between les écarter. */
+  .header-inner {
+    justify-content: flex-start;
+  }
+
+  .header-actions {
+    margin-left: auto;
+  }
+}
+
+/* --- impression -------------------------------------------------------------
+   Utile sur les pages de commande (détail équipe, détail cabinet,
+   confirmation) : imprimer directement sans passer par un PDF. */
+
+@media print {
+  .site-header, .footer, .cookie-banner, .toast, .nav-overlay, .mobile-nav-panel,
+  .bo-side, .site-banner, .steps, .product-back {
+    display: none !important;
+  }
+
+  body.bo, .bo-shell { display: block; background: #fff; }
+  .bo-main { padding: 0 !important; max-width: none !important; }
+  .page-wrap { padding: 12px !important; max-width: none !important; }
+
+  button, .btn, .mini-btn, form, input, select, textarea {
+    display: none !important;
+  }
+
+  .bo-panel, .data-table, .cart-table {
+    break-inside: avoid;
+  }
+
+  a { color: inherit; text-decoration: none; }
+  .badge { border: 1px solid #000 !important; color: #000 !important; background: none !important; }
+}

@@ -1,6 +1,6 @@
 "use strict";
 
-const { esc, layout, ICONS } = require("./layout");
+const { esc, layout, ICONS, structuredData } = require("./layout");
 const { euros } = require("../lib/money");
 
 function priceCell(ctx, cents) {
@@ -262,9 +262,34 @@ function productPage(ctx, { product, variants, related, message, error }) {
     .join("");
 
   const anyStock = variants.some((v) => v.stock - v.reserved > 0);
+  const minPriceCents = variants.length ? Math.min(...variants.map((v) => v.price_cents)) : null;
+
+  const productSchema = structuredData({
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    sku: product.ref,
+    description: product.summary || product.description,
+    image: product.image,
+    category: product.family_label || "Orthodontie",
+    material: product.material,
+    manufacturer: { "@type": "Organization", name: product.manufacturer || "Dental Pacific" },
+    ...(publicPrices && minPriceCents !== null
+      ? {
+          offers: {
+            "@type": "Offer",
+            priceCurrency: "EUR",
+            price: (minPriceCents / 100).toFixed(2),
+            availability: anyStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+            itemCondition: "https://schema.org/NewCondition"
+          }
+        }
+      : {})
+  });
 
   const body = `
   <main class="main product-main">
+    ${productSchema}
     <div class="page-wrap">
       <a class="product-back" href="/catalogue">&larr; Retour au catalogue</a>
       ${flash(message, "success")}

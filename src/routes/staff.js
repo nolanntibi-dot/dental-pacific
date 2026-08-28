@@ -10,6 +10,7 @@ const validate = require("../lib/validate");
 const views = require("../views/staff");
 const { euros } = require("../lib/money");
 const { issueInvoice, invoicePath, markInvoicePaid } = require("../lib/invoices");
+const { buildPackingSlip } = require("../lib/pdf");
 const { requireRole } = require("../middleware/guards");
 const { ORDER_LABELS, PAYMENT_LABELS } = require("../views/account");
 
@@ -226,6 +227,13 @@ router.get("/equipe/factures/:number.pdf", (req, res, next) => {
   res.type("application/pdf");
   res.setHeader("Content-Disposition", `inline; filename="${invoice.number}.pdf"`);
   fs.createReadStream(file).pipe(res);
+});
+
+router.get("/equipe/commandes/:reference/bon-livraison.pdf", loadOrder, (req, res) => {
+  const doc = buildPackingSlip({ order: req.order, items: shop.orderItems(req.order.id) });
+  res.type("application/pdf");
+  res.setHeader("Content-Disposition", `inline; filename="bon-livraison-${req.order.reference}.pdf"`);
+  doc.pipe(res);
 });
 
 // ---------------------------------------------------------------------------
