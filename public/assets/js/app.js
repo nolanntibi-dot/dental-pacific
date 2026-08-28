@@ -46,6 +46,40 @@
     }
   });
 
+  // --- zoom photo produit -----------------------------------------------------
+
+  var lightbox = document.getElementById("lightbox");
+  var lightboxImg = document.getElementById("lightboxImg");
+
+  function closeLightbox() {
+    if (!lightbox) return;
+    lightbox.classList.remove("open");
+    lightbox.setAttribute("aria-hidden", "true");
+    lightboxImg.src = "";
+  }
+
+  document.addEventListener("click", function (event) {
+    var trigger = event.target.closest("[data-zoom]");
+    if (trigger && lightbox && lightboxImg) {
+      lightboxImg.src = trigger.getAttribute("data-zoom");
+      lightboxImg.alt = trigger.getAttribute("data-zoom-alt") || "";
+      lightbox.classList.add("open");
+      lightbox.setAttribute("aria-hidden", "false");
+      return;
+    }
+    if (lightbox && lightbox.classList.contains("open")) {
+      if (event.target.closest("[data-lightbox-close]") || event.target === lightbox) {
+        closeLightbox();
+      }
+    }
+  });
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && lightbox && lightbox.classList.contains("open")) {
+      closeLightbox();
+    }
+  });
+
   // --- notifications --------------------------------------------------------
 
   var toastTimer = null;

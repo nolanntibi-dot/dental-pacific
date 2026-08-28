@@ -297,10 +297,18 @@ function productPage(ctx, { product, variants, related, message, error }) {
       <div class="product-detail">
         <div class="product-media">
           <div class="product-page-image">
-            <img src="${esc(product.image)}" alt="${esc(product.name)}" style="mix-blend-mode:multiply">
+            <button type="button" class="zoom-trigger" data-zoom="${esc(product.image)}" data-zoom-alt="${esc(product.name)}" aria-label="Agrandir la photo de ${esc(product.name)}">
+              <img src="${esc(product.image)}" alt="${esc(product.name)}" style="mix-blend-mode:multiply">
+              <span class="zoom-hint">${ICONS.search}</span>
+            </button>
           </div>
           ${product.drawing
-            ? `<div class="product-page-image" style="margin-top:16px"><img src="${esc(product.drawing)}" alt="Schéma technique ${esc(product.ref)}" style="mix-blend-mode:multiply"></div>`
+            ? `<div class="product-page-image" style="margin-top:16px">
+                 <button type="button" class="zoom-trigger" data-zoom="${esc(product.drawing)}" data-zoom-alt="Schéma technique ${esc(product.ref)}" aria-label="Agrandir le schéma technique">
+                   <img src="${esc(product.drawing)}" alt="Schéma technique ${esc(product.ref)}" style="mix-blend-mode:multiply">
+                   <span class="zoom-hint">${ICONS.search}</span>
+                 </button>
+               </div>`
             : ""}
         </div>
 

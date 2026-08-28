@@ -11,6 +11,7 @@ const views = require("../views/staff");
 const { euros } = require("../lib/money");
 const { issueInvoice, invoicePath, markInvoicePaid } = require("../lib/invoices");
 const { buildPackingSlip } = require("../lib/pdf");
+const { sendCsv } = require("../lib/csv");
 const { requireRole } = require("../middleware/guards");
 const { ORDER_LABELS, PAYMENT_LABELS } = require("../views/account");
 
@@ -74,10 +75,9 @@ router.get("/equipe", (req, res) => {
 // Commandes
 // ---------------------------------------------------------------------------
 
-router.get("/equipe/commandes", (req, res) => {
-  const filter = validate.str(req.query.statut, { max: 30 }) || "tous";
-  const query = validate.str(req.query.q, { max: 80 });
-
+/** Filtre partagé entre l'écran commandes et son export CSV : l'export
+ * doit toujours refléter exactement ce que l'équipe a sous les yeux. */
+function findOrders({ filter, query, limit = 300 }) {
   const clauses = [];
   const params = [];
   if (filter !== "tous" && ORDER_LABELS[filter]) {
@@ -90,15 +90,48 @@ router.get("/equipe/commandes", (req, res) => {
     params.push(like, like, like, like);
   }
   const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+  return all(`SELECT * FROM orders ${where} ORDER BY id DESC LIMIT ?`, ...params, limit);
+}
+
+router.get("/equipe/commandes", (req, res) => {
+  const filter = validate.str(req.query.statut, { max: 30 }) || "tous";
+  const query = validate.str(req.query.q, { max: 80 });
 
   res.send(
     views.orders(ctxOf(req, res), {
-      orders: all(`SELECT * FROM orders ${where} ORDER BY id DESC LIMIT 300`, ...params),
+      orders: findOrders({ filter, query }),
       filter,
       query,
       message: validate.str(req.query.ok, { max: 200 })
     })
   );
+});
+
+router.get("/equipe/commandes.csv", (req, res) => {
+  const filter = validate.str(req.query.statut, { max: 30 }) || "tous";
+  const query = validate.str(req.query.q, { max: 80 });
+  const orders = findOrders({ filter, query, limit: 5000 });
+
+  audit.log(req, "export_commandes", { detail: `${orders.length} ligne(s)` });
+  sendCsv(res, "commandes-dental-pacific.csv", orders, [
+    { label: "Référence", value: (o) => o.reference },
+    { label: "Date", value: (o) => o.created_at },
+    { label: "Statut", value: (o) => ORDER_LABELS[o.status] || o.status },
+    { label: "Paiement", value: (o) => PAYMENT_LABELS[o.payment_status] || o.payment_status },
+    { label: "Mode de règlement", value: (o) => o.payment_method },
+    { label: "Cabinet", value: (o) => o.customer_company },
+    { label: "Contact", value: (o) => o.customer_name },
+    { label: "E-mail", value: (o) => o.customer_email },
+    { label: "Téléphone", value: (o) => o.customer_phone },
+    { label: "RPPS/ADELI", value: (o) => o.customer_rpps },
+    { label: "Total HT", value: (o) => (o.subtotal_cents / 100).toFixed(2) },
+    { label: "Remise", value: (o) => (o.discount_cents / 100).toFixed(2) },
+    { label: "Livraison HT", value: (o) => (o.shipping_cents / 100).toFixed(2) },
+    { label: "TVA", value: (o) => (o.vat_cents / 100).toFixed(2) },
+    { label: "Total TTC", value: (o) => (o.total_cents / 100).toFixed(2) },
+    { label: "Transporteur", value: (o) => o.carrier },
+    { label: "N° de suivi", value: (o) => o.tracking_number }
+  ]);
 });
 
 function loadOrder(req, res, next) {
@@ -342,6 +375,49 @@ router.get("/equipe/stock", (req, res) => {
   );
 });
 
+router.get("/equipe/stock.csv", (req, res) => {
+  const variants = all(
+    `SELECT v.*, p.name, p.ref FROM variants v JOIN products p ON p.id = v.product_id
+      WHERE v.status = 'actif' ORDER BY p.sort_order, p.ref`
+  );
+
+  audit.log(req, "export_stock", { detail: `${variants.length} ligne(s)` });
+  sendCsv(res, "stock-dental-pacific.csv", variants, [
+    { label: "Référence", value: (v) => v.ref },
+    { label: "Désignation", value: (v) => v.name },
+    { label: "Variante", value: (v) => v.label },
+    { label: "SKU", value: (v) => v.sku },
+    { label: "Prix HT", value: (v) => (v.price_cents / 100).toFixed(2) },
+    { label: "Stock", value: (v) => v.stock },
+    { label: "Réservé", value: (v) => v.reserved },
+    { label: "Disponible", value: (v) => v.stock - v.reserved },
+    { label: "Seuil d'alerte", value: (v) => v.stock_alert }
+  ]);
+});
+
+router.get("/equipe/stock/mouvements.csv", (req, res) => {
+  const movements = all(
+    `SELECT sm.*, p.ref, v.sku,
+            CASE WHEN u.id IS NULL THEN 'Système' ELSE u.first_name || ' ' || u.last_name END AS author
+       FROM stock_movements sm
+       JOIN variants v ON v.id = sm.variant_id
+       JOIN products p ON p.id = v.product_id
+       LEFT JOIN users u ON u.id = sm.user_id
+      ORDER BY sm.id DESC LIMIT 5000`
+  );
+
+  audit.log(req, "export_mouvements_stock", { detail: `${movements.length} ligne(s)` });
+  sendCsv(res, "mouvements-stock-dental-pacific.csv", movements, [
+    { label: "Date", value: (m) => m.created_at },
+    { label: "Référence", value: (m) => m.ref },
+    { label: "SKU", value: (m) => m.sku },
+    { label: "Delta", value: (m) => m.delta },
+    { label: "Motif", value: (m) => m.reason },
+    { label: "Auteur", value: (m) => m.author },
+    { label: "Note", value: (m) => m.note }
+  ]);
+});
+
 router.post("/equipe/stock/mouvement", (req, res) => {
   try {
     const variantId = validate.int(req.body.variant_id, { label: "Référence" });
@@ -388,6 +464,35 @@ router.get("/equipe/clients", (req, res) => {
       message: validate.str(req.query.ok, { max: 200 })
     })
   );
+});
+
+router.get("/equipe/clients.csv", (req, res) => {
+  const customers = all(
+    `SELECT u.*,
+            (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id) AS order_count,
+            (SELECT COALESCE(SUM(o.total_cents), 0) FROM orders o
+              WHERE o.user_id = u.id AND o.status != 'annulee') AS revenue
+       FROM users u
+      WHERE u.role = 'client' AND u.deleted_at IS NULL
+      ORDER BY u.company`
+  );
+
+  audit.log(req, "export_clients", { detail: `${customers.length} ligne(s)` });
+  sendCsv(res, "clients-dental-pacific.csv", customers, [
+    { label: "Cabinet", value: (c) => c.company },
+    { label: "Contact", value: (c) => `${c.first_name} ${c.last_name}`.trim() },
+    { label: "Profession", value: (c) => c.profession },
+    { label: "E-mail", value: (c) => c.email },
+    { label: "Téléphone", value: (c) => c.phone },
+    { label: "SIRET", value: (c) => c.siret },
+    { label: "RPPS/ADELI", value: (c) => c.rpps },
+    { label: "Statut", value: (c) => c.status },
+    { label: "Remise (%)", value: (c) => Math.round((c.discount_rate || 0) * 100) },
+    { label: "Règlement", value: (c) => (c.payment_terms === "30j" ? "30 jours" : "Comptant") },
+    { label: "Commandes", value: (c) => c.order_count },
+    { label: "CA TTC", value: (c) => (c.revenue / 100).toFixed(2) },
+    { label: "Créé le", value: (c) => c.created_at }
+  ]);
 });
 
 router.post("/equipe/clients/:id/valider", (req, res) => {

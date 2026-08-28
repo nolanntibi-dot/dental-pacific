@@ -108,8 +108,10 @@ function dashboard(ctx, { stats, recentOrders, openThreads, lowStock }) {
 
 function orders(ctx, { orders, filter, query, message }) {
   const filters = ["tous", ...Object.keys(ORDER_LABELS)];
+  const exportHref = `/equipe/commandes.csv?statut=${esc(filter)}&q=${encodeURIComponent(query)}`;
   const body = `
-    ${head("Commandes", "Suivi, préparation, expédition et facturation.")}
+    ${head("Commandes", "Suivi, préparation, expédition et facturation.",
+      `<a class="mini-btn" href="${exportHref}">Exporter en CSV</a>`)}
     ${flash(message, "success")}
     <div class="bo-panel">
       <div class="bo-panel-head">
@@ -358,7 +360,9 @@ function messages(ctx, { threads, thread, thread_messages, message }) {
 function stock(ctx, { variants, movements, query, message, error }) {
   const csrf = `<input type="hidden" name="_csrf" value="${esc(ctx.csrfToken)}">`;
   const body = `
-    ${head("Stock", "Entrées, sorties et seuils d'alerte par référence.")}
+    ${head("Stock", "Entrées, sorties et seuils d'alerte par référence.",
+      `<a class="mini-btn" href="/equipe/stock.csv">Exporter le stock</a>
+       <a class="mini-btn" href="/equipe/stock/mouvements.csv">Exporter les mouvements</a>`)}
     ${flash(message, "success")}
     ${flash(error, "error")}
     <div class="bo-panel">
@@ -439,7 +443,8 @@ function clients(ctx, { customers, query, message }) {
   const csrf = `<input type="hidden" name="_csrf" value="${esc(ctx.csrfToken)}">`;
   const canEdit = ctx.user.role === "direction";
   const body = `
-    ${head("Clients", "Comptes cabinets, validation professionnelle et historique.")}
+    ${head("Clients", "Comptes cabinets, validation professionnelle et historique.",
+      `<a class="mini-btn" href="/equipe/clients.csv">Exporter en CSV</a>`)}
     ${flash(message, "success")}
     <div class="bo-panel">
       <div class="bo-panel-head">

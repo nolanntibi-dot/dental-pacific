@@ -766,13 +766,86 @@ button.filter {
   }
 }
 
+/* --- zoom photo produit ----------------------------------------------------- */
+
+.zoom-trigger {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.zoom-trigger img { width: 100%; }
+
+.zoom-hint {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  border: 1px solid var(--line);
+  color: var(--navy);
+  border-radius: 50%;
+  opacity: .9;
+}
+
+.zoom-trigger:hover .zoom-hint { border-color: var(--navy); }
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  background: rgba(4, 17, 38, .88);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s ease;
+}
+
+.lightbox.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.lightbox img {
+  max-width: 100%;
+  max-height: 100%;
+  background: #fff;
+  padding: 24px;
+}
+
+.lightbox-close {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  border: 0;
+  color: var(--navy);
+  cursor: pointer;
+}
+
 /* --- impression -------------------------------------------------------------
    Utile sur les pages de commande (détail équipe, détail cabinet,
    confirmation) : imprimer directement sans passer par un PDF. */
 
 @media print {
   .site-header, .footer, .cookie-banner, .toast, .nav-overlay, .mobile-nav-panel,
-  .bo-side, .site-banner, .steps, .product-back {
+  .bo-side, .site-banner, .steps, .product-back, .lightbox {
     display: none !important;
   }
 

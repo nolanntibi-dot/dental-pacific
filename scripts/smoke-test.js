@@ -349,6 +349,36 @@ async function main() {
     assert.strictEqual(after, before + 12);
   });
 
+  await check("export CSV des commandes", async () => {
+    const res = await staff.get("/equipe/commandes.csv");
+    assert.strictEqual(res.status, 200);
+    assert.ok(res.text.includes("Référence;Date;Statut"), "en-tête CSV inattendu");
+    assert.ok(res.text.includes(orderReference), "la commande de test est absente de l'export");
+  });
+
+  await check("export CSV du stock", async () => {
+    const res = await staff.get("/equipe/stock.csv");
+    assert.strictEqual(res.status, 200);
+    assert.ok(res.text.includes("OP37-STD") || res.text.includes("OP 37"), "référence attendue absente de l'export stock");
+  });
+
+  await check("export CSV des mouvements de stock", async () => {
+    const res = await staff.get("/equipe/stock/mouvements.csv");
+    assert.strictEqual(res.status, 200);
+    assert.ok(res.text.includes("Date;Référence"), "en-tête CSV inattendu");
+  });
+
+  await check("export CSV des clients", async () => {
+    const res = await staff.get("/equipe/clients.csv");
+    assert.strictEqual(res.status, 200);
+    assert.ok(res.text.includes("Marchand"), "client de test absent de l'export");
+  });
+
+  await check("un client ne peut pas accéder aux exports CSV", async () => {
+    const res = await client.get("/equipe/commandes.csv");
+    assert.notStrictEqual(res.status, 200);
+  });
+
   await check("expédition avec suivi", async () => {
     await staff.get(`/equipe/commandes/${orderReference}`);
     const res = await staff.post(`/equipe/commandes/${orderReference}/expedition`, {

@@ -256,6 +256,10 @@ ${body}
 ${footer(ctx)}
 ${cookieBanner()}
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="lightbox" id="lightbox" aria-hidden="true">
+  <button type="button" class="lightbox-close" data-lightbox-close aria-label="Fermer l'aperçu">${ICONS.close}</button>
+  <img id="lightboxImg" src="" alt="">
+</div>
 <script src="${v("/assets/js/app.js")}"></script>
 ${scripts.map((src) => `<script src="${esc(v(src))}"></script>`).join("\n")}
 </body>
