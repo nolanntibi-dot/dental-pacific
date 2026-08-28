@@ -457,6 +457,18 @@ function settings(ctx, { settings, gdprRequests, message }) {
           </table>
         </div>
       </div>
+
+      <div class="bo-panel">
+        <div class="bo-panel-head"><h2>Sauvegarde</h2></div>
+        <div class="bo-panel-body">
+          <p class="small muted">
+            Sur l'hébergement gratuit actuel, le disque n'est pas persistant : toute donnée saisie
+            (commandes, stock, comptes) est perdue au prochain déploiement du site. Téléchargez une
+            copie de la base avant toute mise à jour du code, et régulièrement en exploitation.
+          </p>
+          <a class="btn secondary" href="/admin/sauvegarde">Télécharger une sauvegarde (.db)</a>
+        </div>
+      </div>
     </div>`;
   return backofficeLayout(ctx, { title: "Réglages", body, active: "settings" });
 }

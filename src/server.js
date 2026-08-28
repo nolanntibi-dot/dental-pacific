@@ -3,6 +3,7 @@
 const fs = require("fs");
 const path = require("path");
 const express = require("express");
+const compression = require("compression");
 
 const config = require("./config");
 const db = require("./db");
@@ -27,6 +28,7 @@ auth.purgeExpiredSessions();
 fs.mkdirSync(config.uploadDir, { recursive: true });
 
 // --- middlewares globaux ----------------------------------------------------
+app.use(compression());
 app.use(securityHeaders);
 app.use(
   createRateLimiter({

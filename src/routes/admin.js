@@ -1,11 +1,12 @@
 "use strict";
 
+const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const express = require("express");
 const multer = require("multer");
 const config = require("../config");
-const { all, get, run, setSetting, getSettings } = require("../db");
+const { all, get, run, setSetting, getSettings, checkpoint } = require("../db");
 const shop = require("../lib/shop");
 const auth = require("../lib/auth");
 const audit = require("../lib/audit");
@@ -566,6 +567,25 @@ router.post("/admin/rgpd/:id", (req, res) => {
 
 router.get("/admin/journal", (req, res) => {
   res.send(views.audit(ctxOf(req, res), { entries: audit.recent(300) }));
+});
+
+// ---------------------------------------------------------------------------
+// Sauvegarde
+// ---------------------------------------------------------------------------
+
+/**
+ * Télécharge une copie de la base SQLite. Nécessaire tant que le service
+ * n'a pas de disque persistant (plan gratuit Render) : le fichier est
+ * réinitialisé à chaque déploiement, donc toute donnée saisie entre deux
+ * sauvegardes manuelles est perdue au prochain déploiement.
+ */
+router.get("/admin/sauvegarde", (req, res) => {
+  checkpoint();
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+  audit.log(req, "sauvegarde_telechargee", { target: `dental-pacific-${stamp}.db` });
+  res.setHeader("Content-Disposition", `attachment; filename="dental-pacific-${stamp}.db"`);
+  res.type("application/octet-stream");
+  fs.createReadStream(config.dbFile).pipe(res);
 });
 
 module.exports = router;

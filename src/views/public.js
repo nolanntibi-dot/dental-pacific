@@ -582,14 +582,48 @@ function confirmationPage(ctx, { order, items, invoice }) {
       </div>
 
       <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:24px">
-        ${invoice ? `<a class="btn primary" href="/compte/factures/${esc(invoice.number)}.pdf">Télécharger la facture PDF</a>` : ""}
-        <a class="btn secondary" href="/compte/commandes">Suivre ma commande</a>
+        ${invoice ? `<a class="btn primary" href="/commande/${esc(order.reference)}/facture.pdf">Télécharger la facture PDF</a>` : ""}
+        ${order.user_id
+          ? `<a class="btn secondary" href="/compte/commandes/${esc(order.reference)}">Suivre ma commande</a>`
+          : ""}
         <a class="btn secondary" href="/catalogue">Retour au catalogue</a>
       </div>
+
+      ${!order.user_id
+        ? `<div class="flash" style="margin-top:24px">
+             Vous avez commandé sans créer de compte. Gardez cette page en favori, ou retrouvez votre commande
+             à tout moment depuis <a href="/suivi-commande">Suivre ma commande</a> avec la référence
+             <strong>${esc(order.reference)}</strong> et l'adresse ${esc(order.customer_email)}.
+             <a href="/inscription">Créer un compte cabinet</a> pour retrouver toutes vos commandes automatiquement.
+           </div>`
+        : ""}
     </div>
   </main>`;
 
   return layout(ctx, { title: `Commande ${order.reference}`, body });
+}
+
+function orderLookupPage(ctx, { reference, error }) {
+  const body = `
+  <main class="main">
+    <div class="page-wrap tight">
+      <p class="kicker">Commande</p>
+      <h1 class="page-title">Suivre ma commande</h1>
+      <p class="muted">Vous avez commandé sans créer de compte ? Indiquez votre référence de commande
+      (visible sur l'e-mail de confirmation, au format DP-2026-00001) et l'adresse e-mail utilisée.</p>
+      ${flash(error, "error")}
+      <form method="post" action="/suivi-commande" class="stack" style="margin-top:24px">
+        <input type="hidden" name="_csrf" value="${esc(ctx.csrfToken)}">
+        <label class="field">Référence de commande<input name="reference" required value="${esc(reference)}" placeholder="DP-2026-00001" autocapitalize="characters"></label>
+        <label class="field">Adresse e-mail<input type="email" name="email" required autocomplete="email"></label>
+        <button class="btn primary" type="submit">Retrouver ma commande</button>
+      </form>
+      <p class="small muted" style="margin-top:20px">
+        Un compte cabinet ? <a href="/connexion">Connectez-vous</a> pour retrouver toutes vos commandes automatiquement.
+      </p>
+    </div>
+  </main>`;
+  return layout(ctx, { title: "Suivre ma commande", body });
 }
 
 // ---------------------------------------------------------------------------
@@ -642,6 +676,7 @@ module.exports = {
   cartPage,
   checkoutPage,
   confirmationPage,
+  orderLookupPage,
   contactPage,
   flash
 };

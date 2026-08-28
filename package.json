@@ -20,6 +20,7 @@
     "start:prod": "node src/db/seed.js && node src/server.js"
   },
   "dependencies": {
+    "compression": "^1.8.1",
     "express": "^4.21.2",
     "multer": "^2.2.0",
     "pdfkit": "^0.15.2"

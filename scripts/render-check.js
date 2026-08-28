@@ -120,6 +120,7 @@ async function main() {
   await page(guest, "/connexion", ["Connexion"]);
   await page(guest, "/inscription", ["compte professionnel"]);
   await page(guest, "/mot-de-passe-oublie", ["Mot de passe oublié"]);
+  await page(guest, "/suivi-commande", ["Suivre ma commande"]);
 
   console.log("\nTunnel de commande");
   await guest.post("/panier/ajouter", { product_slug: product.slug, qty: "1" });
@@ -157,7 +158,7 @@ async function main() {
   await page(admin, "/admin/produits/nouveau", ["Nouvelle référence"]);
   await page(admin, `/admin/produits/${productId}`, ["Variantes"]);
   await page(admin, "/admin/utilisateurs", ["Créer un compte équipe"]);
-  await page(admin, "/admin/reglages", ["Réglages"]);
+  await page(admin, "/admin/reglages", ["Réglages", "Sauvegarde"]);
   await page(admin, "/admin/journal", ["Journal"]);
 
   console.log("\nPage inconnue");

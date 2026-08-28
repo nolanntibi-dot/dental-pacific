@@ -32,7 +32,7 @@ Pour repartir d'une base propre avec les données de démonstration :
 npm run reset
 ```
 
-Pour vérifier que tout fonctionne (44 tests de bout en bout, sans mock) :
+Pour vérifier que tout fonctionne (53 tests de bout en bout, sans mock) :
 
 ```bash
 npm run check
@@ -60,6 +60,7 @@ npm run check
 - Panier serveur (persistant, rattaché au compte à la connexion, fusion du panier anonyme).
 - Tunnel de commande : coordonnées professionnelles, adresses livraison/facturation, choix du règlement, acceptation des CGV.
 - Facture PDF générée automatiquement.
+- **Suivi de commande sans compte** (`/suivi-commande`) : un client qui a commandé en invité retrouve sa commande et sa facture à tout moment avec sa référence et son e-mail — indispensable, sinon ces informations lui seraient inaccessibles au-delà de 24 h.
 - Pages légales : mentions, CGV, confidentialité RGPD, cookies, conformité dispositifs médicaux, livraison.
 - `robots.txt` et `sitemap.xml` générés.
 
@@ -121,9 +122,18 @@ data/                    base SQLite, factures PDF, e-mails — non versionné
 ```
 
 **Choix technique :** Node.js + Express + SQLite via le module natif
-`node:sqlite`. Aucune dépendance native à compiler, trois dépendances au total
-(`express`, `pdfkit`, `multer`), `npm audit` à zéro vulnérabilité. Le site
-fonctionne hors ligne, sur un poste comme sur un serveur.
+`node:sqlite`. Quatre dépendances de production (`express`, `pdfkit`, `multer`,
+`compression`), `npm audit` à zéro vulnérabilité. Le site fonctionne hors
+ligne, sur un poste comme sur un serveur.
+
+**Assets et cache.** CSS, JS et images passent par un jeton de version
+(`config.assetVersion`, régénéré à chaque démarrage) suffixé en `?v=…` sur
+leurs URL, et les réponses sont compressées (`compression`) : cache long côté
+navigateur sans jamais servir une version périmée après un déploiement.
+
+**Intégration continue.** `.github/workflows/test.yml` exécute les deux
+suites de tests sur chaque `push`/`pull request` vers `main` — une régression
+casse la CI avant d'atteindre la production.
 
 ## Sécurité
 
@@ -138,7 +148,7 @@ fonctionne hors ligne, sur un poste comme sur un serveur.
 - Toutes les requêtes SQL sont **paramétrées** ; toute valeur dynamique en sortie est **échappée**.
 - Uploads : type MIME contrôlé, 4 Mo maximum, nom de fichier régénéré, servis sans interprétation.
 - Redirections après connexion limitées aux chemins internes (pas de redirection ouverte).
-- La page de confirmation d'une commande sans compte exige un laissez-passer signé — les références ne sont pas énumérables.
+- La page de confirmation d'une commande sans compte exige un laissez-passer signé ; le seul autre accès (`/suivi-commande`) demande référence **et** e-mail exacts, limité en débit, avec un message d'erreur identique dans les deux cas d'échec pour ne rien laisser deviner.
 - Le journal d'audit ne contient aucun secret (vérifié par les tests).
 
 ## Conformité
@@ -155,9 +165,9 @@ signalés explicitement dans l'interface plutôt que masqués :
 1. **Paiement réel.** Le mode `simulation` enregistre et facture la commande sans aucun flux bancaire. Le branchement Stripe est prévu dans `src/lib/shop.js` (`processPayment`) et `.env` (`PAYMENT_PROVIDER=stripe`) ; il demande un compte Stripe et ses clés.
 2. **Prix.** Les 22 tarifs sont **provisoires** (marqués `price_source = 'provisoire'` en base et affichés comme tels). À valider par la direction depuis `/admin/produits`.
 3. **Envoi d'e-mails.** Sans SMTP configuré, les messages sont écrits dans `data/mail/`. Renseigner `SMTP_*` dans `.env` et brancher un transport dans `src/lib/mailer.js`.
-4. **Mentions légales.** SIRET, RCS, capital social, directeur de la publication et hébergeur sont à compléter dans `src/config.js`. Les CGV sont une base de travail à faire relire.
+4. **Mentions légales.** Capital social et confirmation nominative du directeur de la publication restent à compléter dans `src/config.js` (SIRET, RCS et TVA sont déjà renseignés — identité vérifiée via l'annuaire des entreprises). Les CGV sont une base de travail à faire relire.
 5. **Conformité DM.** Enregistrement EUDAMED, procédure de matériovigilance, suivi de lot et notices fabricant restent à mettre en place.
-6. **Sauvegardes.** Le fichier `data/dental-pacific.db` contient toute l'activité : prévoir une sauvegarde automatique avant exploitation.
+6. **Disque non persistant.** Sur l'hébergement gratuit actuel, `data/dental-pacific.db` est réinitialisé à chaque déploiement. Un bouton **Télécharger une sauvegarde (.db)** existe dans `/admin/reglages` — à utiliser avant toute mise à jour du code. Passer à un plan avec disque persistant (ou une base hébergée) supprime définitivement ce risque.
 
 ## Scripts
 
@@ -167,8 +177,8 @@ signalés explicitement dans l'interface plutôt que masqués :
 | `npm run dev` | Démarre avec rechargement automatique |
 | `npm run seed` | Amorce la base sans écraser l'existant |
 | `npm run reset` | Vide et réamorce avec les données de démonstration |
-| `npm run check` | 44 tests fonctionnels de bout en bout |
-| `npm run check:render` | Contrôle du rendu des 38 écrans, tous rôles confondus |
+| `npm run check` | 53 tests fonctionnels de bout en bout |
+| `npm run check:render` | Contrôle du rendu des 39 écrans, tous rôles confondus |
 | `npm run check:all` | Les deux suites à la suite |
 | `npm run optimize:images` | Redimensionne et réencode les visuels produits en WebP |
 | `npm run export:woocommerce` | Exporte le catalogue au format d'import WooCommerce |

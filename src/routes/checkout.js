@@ -1,5 +1,6 @@
 "use strict";
 
+const fs = require("fs");
 const express = require("express");
 const config = require("../config");
 const { get, run } = require("../db");
@@ -7,7 +8,7 @@ const shop = require("../lib/shop");
 const validate = require("../lib/validate");
 const audit = require("../lib/audit");
 const mailer = require("../lib/mailer");
-const { issueInvoice } = require("../lib/invoices");
+const { issueInvoice, invoicePath } = require("../lib/invoices");
 const { euros } = require("../lib/money");
 const views = require("../views/public");
 const { viewCtx } = require("./public");
@@ -22,6 +23,26 @@ const orderLimiter = createRateLimiter({
   key: (req) => `order:${auth.clientIp(req)}`,
   message: "Trop de tentatives de commande."
 });
+
+const lookupLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 15,
+  key: (req) => `suivi:${auth.clientIp(req)}`,
+  message: "Trop de tentatives de recherche."
+});
+
+/**
+ * Une commande est consultable par son titulaire connecté, par l'équipe, ou
+ * par quiconque présente le laissez-passer signé déposé après validation ou
+ * après une recherche réussie sur /suivi-commande. C'est le seul mécanisme
+ * d'accès pour un client qui a commandé sans créer de compte : sans lui, sa
+ * commande et sa facture lui seraient définitivement inaccessibles.
+ */
+function canAccessOrder(req, order) {
+  if (req.user && req.user.id === order.user_id) return true;
+  if (req.user && (req.user.role === "employe" || req.user.role === "direction")) return true;
+  return auth.unsign(req.cookies["dp_last_order"]) === order.reference;
+}
 
 function prefillFrom(req) {
   const user = req.user;
@@ -209,21 +230,11 @@ router.get("/commande/confirmation/:reference", (req, res, next) => {
   const order = shop.findOrderByReference(validate.str(req.params.reference, { max: 40 }));
   if (!order) return next();
 
-  const pass = auth.unsign(req.cookies["dp_last_order"]);
-  const isOwner = req.user && req.user.id === order.user_id;
-  const isStaff = req.user && (req.user.role === "employe" || req.user.role === "direction");
-
-  if (!isOwner && !isStaff && pass !== order.reference) {
+  if (!canAccessOrder(req, order)) {
     if (order.user_id) {
       return res.redirect(`/connexion?suivant=${encodeURIComponent(req.originalUrl)}`);
     }
-    return res.status(404).send(
-      views.contactPage(viewCtx(req, res), {
-        message: "",
-        error: "Commande introuvable ou lien expiré. Contactez-nous en indiquant votre référence.",
-        prefill: { name: "", email: "", subject: `Commande ${order.reference}`, body: "" }
-      })
-    );
+    return res.redirect(`/suivi-commande?ref=${encodeURIComponent(order.reference)}`);
   }
 
   const invoice = get("SELECT * FROM invoices WHERE order_id = ? ORDER BY id DESC LIMIT 1", order.id);
@@ -234,6 +245,66 @@ router.get("/commande/confirmation/:reference", (req, res, next) => {
       invoice
     })
   );
+});
+
+// Facture PDF accessible sans compte : seule alternative pour un client qui a
+// commandé en invité, une fois le laissez-passer de la page de confirmation
+// obtenu (directement après achat, ou via /suivi-commande).
+router.get("/commande/:reference/facture.pdf", (req, res, next) => {
+  const order = shop.findOrderByReference(validate.str(req.params.reference, { max: 40 }));
+  if (!order) return next();
+  if (!canAccessOrder(req, order)) {
+    return res.redirect(`/suivi-commande?ref=${encodeURIComponent(order.reference)}`);
+  }
+
+  const invoice = get("SELECT * FROM invoices WHERE order_id = ? ORDER BY id DESC LIMIT 1", order.id);
+  if (!invoice) return next();
+
+  const file = invoicePath(invoice);
+  if (!fs.existsSync(file)) return next();
+  res.type("application/pdf");
+  res.setHeader("Content-Disposition", `inline; filename="${invoice.number}.pdf"`);
+  fs.createReadStream(file).pipe(res);
+});
+
+// ---------------------------------------------------------------------------
+// Suivi de commande sans compte — référence + e-mail de la commande.
+// ---------------------------------------------------------------------------
+
+router.get("/suivi-commande", (req, res) => {
+  res.send(
+    views.orderLookupPage(viewCtx(req, res), {
+      reference: validate.str(req.query.ref, { max: 40 }),
+      error: ""
+    })
+  );
+});
+
+router.post("/suivi-commande", lookupLimiter, (req, res) => {
+  const reference = validate.str(req.body.reference, { max: 40 }).toUpperCase();
+  const email = validate.str(req.body.email, { max: 254 }).toLowerCase();
+
+  const order = get(
+    "SELECT * FROM orders WHERE reference = ? AND lower(customer_email) = ?",
+    reference,
+    email
+  );
+
+  // Message volontairement identique en cas de référence ou d'e-mail erroné :
+  // ne pas laisser deviner quelle des deux informations est fausse.
+  if (!order) {
+    audit.log(req, "suivi_commande_echec", { target: reference });
+    return res.status(404).send(
+      views.orderLookupPage(viewCtx(req, res), {
+        reference,
+        error: "Aucune commande ne correspond à cette référence et cette adresse e-mail."
+      })
+    );
+  }
+
+  auth.setCookie(res, "dp_last_order", auth.sign(order.reference), { maxAgeMs: 1000 * 60 * 60 * 24 * 30 });
+  audit.log(req, "suivi_commande", { target: order.reference });
+  return res.redirect(`/commande/confirmation/${order.reference}`);
 });
 
 module.exports = router;

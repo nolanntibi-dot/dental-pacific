@@ -476,6 +476,17 @@ async function main() {
     assert.strictEqual(after.role, "direction");
   });
 
+  await check("sauvegarde de la base téléchargeable", async () => {
+    const res = await admin.get("/admin/sauvegarde");
+    assert.strictEqual(res.status, 200);
+    assert.ok(res.text.startsWith("SQLite format 3"), "le fichier téléchargé n'est pas une base SQLite valide");
+  });
+
+  await check("un employé ne peut pas télécharger la sauvegarde", async () => {
+    const res = await staff.get("/admin/sauvegarde");
+    assert.notStrictEqual(res.status, 200);
+  });
+
   await check("réglages boutique enregistrés", async () => {
     await admin.get("/admin/reglages");
     const res = await admin.post("/admin/reglages", {
@@ -577,6 +588,90 @@ async function main() {
     assert.ok(created, "compte non créé");
     assert.ok(created.password_hash.startsWith("scrypt$"), "mot de passe non haché avec scrypt");
     assert.ok(!created.password_hash.includes("MotDePasse"), "mot de passe stocké en clair");
+  });
+
+  // -------------------------------------------------------------------------
+  console.log("\nCommande sans compte");
+  const anon = makeClient();
+  let guestReference = "";
+  const guestEmail = `invite-${Date.now()}@example.fr`;
+
+  await check("commande invitée aboutit sans création de compte", async () => {
+    await anon.get("/catalogue");
+    const variantId = variantIdOf("OP12-STD");
+    await anon.post("/panier/ajouter", { variant_id: String(variantId), qty: "1" });
+    const res = await anon.post("/commande", {
+      first_name: "Claire",
+      last_name: "Invitee",
+      company: "Cabinet Test Invité",
+      email: guestEmail,
+      phone: "0102030405",
+      siret: "",
+      rpps: "",
+      ship_recipient: "Cabinet Test Invité",
+      ship_line1: "1 rue du Test",
+      ship_postal: "75001",
+      ship_city: "Paris",
+      ship_country: "France",
+      billing_same: "1",
+      payment_method: "virement",
+      accept_cgv: "1"
+    });
+    assert.strictEqual(res.status, 302, `redirection attendue, reçu ${res.status}`);
+    guestReference = res.location.split("/").pop();
+    const order = get("SELECT * FROM orders WHERE reference = ?", guestReference);
+    assert.strictEqual(order.user_id, null, "la commande invitée ne devrait tenir à aucun compte");
+  });
+
+  await check("la confirmation reste accessible via le laissez-passer", async () => {
+    const res = await anon.get(`/commande/confirmation/${guestReference}`);
+    assert.strictEqual(res.status, 200);
+    assert.ok(res.text.includes(guestReference));
+  });
+
+  await check("la facture invitée est accessible sans compte", async () => {
+    const res = await anon.get(`/commande/${guestReference}/facture.pdf`);
+    assert.strictEqual(res.status, 200);
+    assert.ok(res.text.startsWith("%PDF"), "le fichier servi n'est pas un PDF");
+  });
+
+  await check("sans laissez-passer, la confirmation redirige vers le suivi", async () => {
+    const freshBrowser = makeClient();
+    const res = await freshBrowser.get(`/commande/confirmation/${guestReference}`);
+    assert.strictEqual(res.status, 302);
+    assert.ok(res.location.startsWith("/suivi-commande"), `redirection inattendue : ${res.location}`);
+  });
+
+  await check("le suivi refuse une adresse e-mail incorrecte", async () => {
+    const freshBrowser = makeClient();
+    await freshBrowser.get("/suivi-commande");
+    const res = await freshBrowser.post("/suivi-commande", {
+      reference: guestReference,
+      email: "mauvaise-adresse@example.fr"
+    });
+    assert.strictEqual(res.status, 404);
+    assert.ok(res.text.includes("Aucune commande"));
+  });
+
+  await check("le suivi retrouve la commande avec la bonne référence et le bon e-mail", async () => {
+    const freshBrowser = makeClient();
+    await freshBrowser.get("/suivi-commande");
+    const res = await freshBrowser.post("/suivi-commande", { reference: guestReference, email: guestEmail });
+    assert.strictEqual(res.status, 302);
+    assert.strictEqual(res.location, `/commande/confirmation/${guestReference}`);
+
+    const confirmation = await freshBrowser.get(res.location);
+    assert.strictEqual(confirmation.status, 200);
+    assert.ok(confirmation.text.includes(guestReference), "commande retrouvée mais non affichée");
+
+    const invoice = await freshBrowser.get(`/commande/${guestReference}/facture.pdf`);
+    assert.strictEqual(invoice.status, 200, "facture inaccessible après un suivi réussi");
+  });
+
+  await check("un tiers sans laissez-passer ne peut pas usurper la commande d'un autre", async () => {
+    const stranger = makeClient();
+    const pdf = await stranger.get(`/commande/${guestReference}/facture.pdf`);
+    assert.notStrictEqual(pdf.status, 200, "la facture ne doit pas être accessible sans preuve d'identité");
   });
 
   // -------------------------------------------------------------------------

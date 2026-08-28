@@ -98,6 +98,15 @@ function seedDefaultSettings() {
   }
 }
 
+/**
+ * Replie le journal WAL dans le fichier principal : indispensable avant de
+ * copier `config.dbFile` pour une sauvegarde, sinon les écritures récentes
+ * ne vivent que dans `-wal` et manqueraient à la copie.
+ */
+function checkpoint() {
+  db.exec("PRAGMA wal_checkpoint(TRUNCATE);");
+}
+
 module.exports = {
   db,
   migrate,
@@ -109,5 +118,6 @@ module.exports = {
   getSettings,
   setSetting,
   seedDefaultSettings,
+  checkpoint,
   DEFAULT_SETTINGS
 };

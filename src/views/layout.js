@@ -125,6 +125,7 @@ function footer(ctx) {
       <div>
         <span class="aside-label">Commande</span>
         <a href="/panier">Mon panier</a>
+        <a href="/suivi-commande">Suivre ma commande</a>
         <a href="/livraison">Livraison &amp; retours</a>
         <a href="/compte">Espace cabinet</a>
         <a href="/contact">Nous écrire</a>
