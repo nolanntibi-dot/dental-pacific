@@ -1,6 +1,6 @@
 "use strict";
 
-const { run, all } = require("../db");
+const { run, all, get } = require("../db");
 const { clientIp } = require("./auth");
 
 /**
@@ -25,4 +25,17 @@ function recent(limit = 200) {
   return all("SELECT * FROM audit_log ORDER BY id DESC LIMIT ?", limit);
 }
 
-module.exports = { log, recent };
+const PAGE_SIZE = 50;
+
+/** Page du journal, la plus récente en premier — le journal grossit vite. */
+function page(pageNumber = 1, pageSize = PAGE_SIZE) {
+  const total = get("SELECT COUNT(*) AS n FROM audit_log").n;
+  const entries = all(
+    "SELECT * FROM audit_log ORDER BY id DESC LIMIT ? OFFSET ?",
+    pageSize,
+    (pageNumber - 1) * pageSize
+  );
+  return { entries, total, pageSize };
+}
+
+module.exports = { log, recent, page, PAGE_SIZE };

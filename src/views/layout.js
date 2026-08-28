@@ -42,6 +42,35 @@ function structuredData(obj) {
   return `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, "\\u003c")}</script>`;
 }
 
+/**
+ * Barre de pagination back-office. `baseUrl` porte déjà les filtres actifs
+ * (ex. `/equipe/commandes?statut=payee&q=…`) ; le numéro de page est ajouté
+ * ou remplacé proprement, quel que soit ce qui précède.
+ */
+function pagination({ page, pageSize, total, baseUrl }) {
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  if (pageCount <= 1) return "";
+
+  const urlFor = (p) => {
+    const url = new URL(baseUrl, "http://internal");
+    url.searchParams.set("page", String(p));
+    return esc(url.pathname + url.search);
+  };
+
+  const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
+  const to = Math.min(page * pageSize, total);
+
+  return `
+  <div class="pagination">
+    <span class="pagination-info">${from}–${to} sur ${total}</span>
+    <div class="pagination-links">
+      ${page > 1 ? `<a class="mini-btn" href="${urlFor(page - 1)}">&larr; Précédent</a>` : `<span class="mini-btn" aria-disabled="true">&larr; Précédent</span>`}
+      <span class="pagination-page">Page ${page} / ${pageCount}</span>
+      ${page < pageCount ? `<a class="mini-btn" href="${urlFor(page + 1)}">Suivant &rarr;</a>` : `<span class="mini-btn" aria-disabled="true">Suivant &rarr;</span>`}
+    </div>
+  </div>`;
+}
+
 const ICONS = {
   search: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>',
   bag: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"></path><path d="M3 6h18"></path><path d="M16 10a4 4 0 0 1-8 0"></path></svg>',
@@ -358,4 +387,15 @@ ${scripts.map((src) => `<script src="${esc(v(src))}"></script>`).join("\n")}
 </html>`;
 }
 
-module.exports = { esc, jsonAttr, structuredData, layout, backofficeLayout, header, footer, ICONS, passwordToggle };
+module.exports = {
+  esc,
+  jsonAttr,
+  structuredData,
+  pagination,
+  layout,
+  backofficeLayout,
+  header,
+  footer,
+  ICONS,
+  passwordToggle
+};

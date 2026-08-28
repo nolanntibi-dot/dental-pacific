@@ -1,6 +1,6 @@
 "use strict";
 
-const { esc, backofficeLayout } = require("./layout");
+const { esc, backofficeLayout, pagination } = require("./layout");
 const { euros } = require("../lib/money");
 const { ORDER_LABELS, PAYMENT_LABELS, statusBadge } = require("./account");
 const { flash } = require("./public");
@@ -106,9 +106,10 @@ function dashboard(ctx, { stats, recentOrders, openThreads, lowStock }) {
 // Commandes
 // ---------------------------------------------------------------------------
 
-function orders(ctx, { orders, filter, query, message }) {
+function orders(ctx, { orders, filter, query, page = 1, pageSize = 50, total = orders.length, message }) {
   const filters = ["tous", ...Object.keys(ORDER_LABELS)];
   const exportHref = `/equipe/commandes.csv?statut=${esc(filter)}&q=${encodeURIComponent(query)}`;
+  const listUrl = `/equipe/commandes?statut=${esc(filter)}&q=${encodeURIComponent(query)}`;
   const body = `
     ${head("Commandes", "Suivi, préparation, expédition et facturation.",
       `<a class="mini-btn" href="${exportHref}">Exporter en CSV</a>`)}
@@ -153,6 +154,7 @@ function orders(ctx, { orders, filter, query, message }) {
           </tbody>
         </table>
       </div>
+      ${pagination({ page, pageSize, total, baseUrl: listUrl })}
     </div>`;
   return backofficeLayout(ctx, { title: "Commandes", body, active: "orders" });
 }

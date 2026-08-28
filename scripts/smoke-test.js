@@ -15,7 +15,7 @@ process.env.NODE_ENV = process.env.NODE_ENV || "test";
 process.env.PORT = process.env.PORT || "3999";
 
 const app = require(path.join(__dirname, "..", "src", "server.js"));
-const { get, all } = require(path.join(__dirname, "..", "src", "db"));
+const { get, all, run } = require(path.join(__dirname, "..", "src", "db"));
 
 let base = "";
 let failures = 0;
@@ -551,6 +551,47 @@ async function main() {
     const entries = all("SELECT * FROM audit_log ORDER BY id DESC LIMIT 20");
     assert.ok(entries.some((e) => e.action === "variante_modifiee"), "action non journalisée");
     assert.ok(entries.every((e) => !/mot de passe\s*:/i.test(e.detail)), "le journal contient un secret");
+  });
+
+  await check("aucune pagination affichée quand tout tient sur une page", async () => {
+    const res = await admin.get("/admin/journal");
+    assert.strictEqual(res.status, 200);
+    assert.ok(!res.text.includes("pagination-page"), "pagination affichée alors qu'une seule page existe");
+  });
+
+  await check("le journal d'audit se pagine sans perdre d'entrées", async () => {
+    // Peu d'actions en conditions de test réelles : on force le volume
+    // pour vérifier la pagination elle-même, pas seulement son absence.
+    for (let i = 0; i < 60; i += 1) {
+      run(
+        "INSERT INTO audit_log (actor, action, target, detail, ip) VALUES ('test', 'test_pagination', ?, '', '')",
+        `entree-${i}`
+      );
+    }
+    const page1 = await admin.get("/admin/journal");
+    const page2 = await admin.get("/admin/journal?page=2");
+    assert.strictEqual(page1.status, 200);
+    assert.strictEqual(page2.status, 200);
+    assert.ok(page1.text.includes("Page 1 / 2") || page1.text.includes("Page 1 /"), "numéro de page absent sur la page 1");
+    assert.ok(page2.text.includes("Page 2"), "numéro de page absent sur la page 2");
+    assert.notStrictEqual(page1.text, page2.text, "la page 2 affiche le même contenu que la page 1");
+    assert.ok(page1.text.includes("entree-59"), "l'entrée la plus récente devrait être en page 1");
+    assert.ok(!page1.text.includes("entree-0<"), "une entrée de la page 2 apparaît en page 1");
+  });
+
+  await check("la liste des commandes se pagine correctement", async () => {
+    const total = get("SELECT COUNT(*) AS n FROM orders").n;
+    const page1 = await admin.get("/equipe/commandes");
+    assert.strictEqual(page1.status, 200);
+    if (total > 50) {
+      const page2 = await admin.get("/equipe/commandes?page=2");
+      assert.strictEqual(page2.status, 200);
+      assert.notStrictEqual(page1.text, page2.text, "la page 2 affiche le même contenu que la page 1");
+    } else {
+      // Avec peu de commandes, la pagination doit rester invisible plutôt
+      // que d'afficher « Page 1 / 1 » inutilement.
+      assert.ok(!page1.text.includes("pagination-page"), "pagination affichée alors qu'une seule page existe");
+    }
   });
 
   await check("annulation d'une commande recrédite le stock", async () => {

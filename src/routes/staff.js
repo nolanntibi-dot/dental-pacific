@@ -75,9 +75,11 @@ router.get("/equipe", (req, res) => {
 // Commandes
 // ---------------------------------------------------------------------------
 
+const ORDERS_PAGE_SIZE = 50;
+
 /** Filtre partagé entre l'écran commandes et son export CSV : l'export
  * doit toujours refléter exactement ce que l'équipe a sous les yeux. */
-function findOrders({ filter, query, limit = 300 }) {
+function findOrders({ filter, query, page = 1, pageSize = ORDERS_PAGE_SIZE, limit }) {
   const clauses = [];
   const params = [];
   if (filter !== "tous" && ORDER_LABELS[filter]) {
@@ -90,18 +92,36 @@ function findOrders({ filter, query, limit = 300 }) {
     params.push(like, like, like, like);
   }
   const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
-  return all(`SELECT * FROM orders ${where} ORDER BY id DESC LIMIT ?`, ...params, limit);
+
+  // L'export CSV veut tout (jusqu'à `limit`), la liste à l'écran veut une page.
+  if (limit) {
+    return { orders: all(`SELECT * FROM orders ${where} ORDER BY id DESC LIMIT ?`, ...params, limit), total: null };
+  }
+  const total = get(`SELECT COUNT(*) AS n FROM orders ${where}`, ...params).n;
+  const orders = all(
+    `SELECT * FROM orders ${where} ORDER BY id DESC LIMIT ? OFFSET ?`,
+    ...params,
+    pageSize,
+    (page - 1) * pageSize
+  );
+  return { orders, total };
 }
 
 router.get("/equipe/commandes", (req, res) => {
   const filter = validate.str(req.query.statut, { max: 30 }) || "tous";
   const query = validate.str(req.query.q, { max: 80 });
+  const page = Math.max(1, validate.int(req.query.page || 1, { min: 1, max: 100000, label: "La page" }));
+
+  const { orders, total } = findOrders({ filter, query, page });
 
   res.send(
     views.orders(ctxOf(req, res), {
-      orders: findOrders({ filter, query }),
+      orders,
       filter,
       query,
+      page,
+      pageSize: ORDERS_PAGE_SIZE,
+      total,
       message: validate.str(req.query.ok, { max: 200 })
     })
   );
@@ -110,7 +130,7 @@ router.get("/equipe/commandes", (req, res) => {
 router.get("/equipe/commandes.csv", (req, res) => {
   const filter = validate.str(req.query.statut, { max: 30 }) || "tous";
   const query = validate.str(req.query.q, { max: 80 });
-  const orders = findOrders({ filter, query, limit: 5000 });
+  const { orders } = findOrders({ filter, query, limit: 5000 });
 
   audit.log(req, "export_commandes", { detail: `${orders.length} ligne(s)` });
   sendCsv(res, "commandes-dental-pacific.csv", orders, [

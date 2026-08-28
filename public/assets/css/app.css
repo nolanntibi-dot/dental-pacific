@@ -508,6 +508,21 @@ body.bo { background: var(--warm); }
 .data-table td.actions { white-space: nowrap; text-align: right; }
 .table-scroll { overflow-x: auto; }
 
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 16px 24px;
+  border-top: 1px solid var(--line);
+}
+
+.pagination-info { font-size: 12.5px; color: var(--slate); }
+.pagination-links { display: flex; align-items: center; gap: 12px; }
+.pagination-page { font-size: 12.5px; color: var(--slate); }
+.pagination-links span.mini-btn[aria-disabled="true"] { opacity: .4; cursor: default; }
+
 .mini-btn {
   display: inline-block;
   padding: 6px 12px;

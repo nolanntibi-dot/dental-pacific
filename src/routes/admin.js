@@ -566,7 +566,9 @@ router.post("/admin/rgpd/:id", (req, res) => {
 // ---------------------------------------------------------------------------
 
 router.get("/admin/journal", (req, res) => {
-  res.send(views.audit(ctxOf(req, res), { entries: audit.recent(300) }));
+  const pageNumber = Math.max(1, validate.int(req.query.page || 1, { min: 1, max: 100000, label: "La page" }));
+  const { entries, total, pageSize } = audit.page(pageNumber);
+  res.send(views.audit(ctxOf(req, res), { entries, page: pageNumber, pageSize, total }));
 });
 
 // ---------------------------------------------------------------------------

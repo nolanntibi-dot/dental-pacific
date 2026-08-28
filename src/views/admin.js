@@ -1,6 +1,6 @@
 "use strict";
 
-const { esc, backofficeLayout, passwordToggle } = require("./layout");
+const { esc, backofficeLayout, passwordToggle, pagination } = require("./layout");
 const { euros } = require("../lib/money");
 const { flash } = require("./public");
 const { head } = require("./staff");
@@ -473,7 +473,7 @@ function settings(ctx, { settings, gdprRequests, message }) {
   return backofficeLayout(ctx, { title: "Réglages", body, active: "settings" });
 }
 
-function audit(ctx, { entries }) {
+function audit(ctx, { entries, page = 1, pageSize = 50, total = entries.length }) {
   const body = `
     ${head("Journal d'activité", "Trace horodatée des actions sensibles du back-office.")}
     <div class="bo-panel">
@@ -496,6 +496,7 @@ function audit(ctx, { entries }) {
           </tbody>
         </table>
       </div>
+      ${pagination({ page, pageSize, total, baseUrl: "/admin/journal" })}
     </div>`;
   return backofficeLayout(ctx, { title: "Journal", body, active: "audit" });
 }
