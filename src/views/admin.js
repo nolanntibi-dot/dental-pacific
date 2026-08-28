@@ -1,6 +1,6 @@
 "use strict";
 
-const { esc, backofficeLayout } = require("./layout");
+const { esc, backofficeLayout, passwordToggle } = require("./layout");
 const { euros } = require("../lib/money");
 const { flash } = require("./public");
 const { head } = require("./staff");
@@ -350,7 +350,7 @@ function users(ctx, { users, editing, message, error }) {
                 <hr style="border:0;border-top:1px solid var(--line);margin:22px 0">
                 <form method="post" action="/admin/utilisateurs/${editing.id}/mot-de-passe" class="inline-form">
                   ${csrf}
-                  <input type="password" name="password" placeholder="Nouveau mot de passe" minlength="10" required>
+                  <div class="password-field"><input type="password" name="password" placeholder="Nouveau mot de passe" minlength="10" required>${passwordToggle()}</div>
                   <button class="mini-btn" type="submit">Réinitialiser</button>
                 </form>
                 <form method="post" action="/admin/utilisateurs/${editing.id}/sessions" style="margin-top:10px">
@@ -373,7 +373,7 @@ function users(ctx, { users, editing, message, error }) {
                 <label class="field">Rôle
                   <select name="role"><option value="employe">employé</option><option value="direction">direction</option></select>
                 </label>
-                <label class="field">Mot de passe<input type="password" name="password" minlength="10" required></label>
+                <label class="field">Mot de passe<div class="password-field"><input type="password" name="password" minlength="10" required>${passwordToggle()}</div></label>
               </div>
               <button class="btn primary" type="submit">Créer le compte</button>
             </form>

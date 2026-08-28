@@ -132,6 +132,23 @@
     toast(accepted ? "Préférences enregistrées" : "Mesure d'audience refusée");
   });
 
+  // --- afficher / masquer un mot de passe ------------------------------------
+
+  document.addEventListener("click", function (event) {
+    var toggle = event.target.closest("[data-toggle-password]");
+    if (!toggle) return;
+    var field = toggle.closest(".password-field");
+    var input = field && field.querySelector("input");
+    if (!input) return;
+
+    var willShow = input.type === "password";
+    input.type = willShow ? "text" : "password";
+    toggle.querySelector(".icon-eye").hidden = willShow;
+    toggle.querySelector(".icon-eye-off").hidden = !willShow;
+    toggle.setAttribute("aria-pressed", String(willShow));
+    toggle.setAttribute("aria-label", willShow ? "Masquer le mot de passe" : "Afficher le mot de passe");
+  });
+
   // --- image de secours -----------------------------------------------------
 
   document.addEventListener(

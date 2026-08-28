@@ -1,6 +1,6 @@
 "use strict";
 
-const { esc, layout } = require("./layout");
+const { esc, layout, passwordToggle } = require("./layout");
 const { euros } = require("../lib/money");
 const { flash } = require("./public");
 
@@ -44,7 +44,7 @@ function loginPage(ctx, { error, message, next = "", email = "" }) {
         <input type="hidden" name="next" value="${esc(next)}">
         <label class="field">Adresse e-mail<input type="email" name="email" required autocomplete="username" value="${esc(email)}"></label>
         <label class="field">Mot de passe
-          <input type="password" name="password" required autocomplete="current-password" minlength="8">
+          <div class="password-field"><input type="password" name="password" required autocomplete="current-password" minlength="8">${passwordToggle()}</div>
         </label>
         <button class="btn primary" type="submit">Se connecter</button>
       </form>
@@ -84,8 +84,8 @@ function registerPage(ctx, { error, values = {} }) {
           <label class="field">SIRET (14 chiffres)<input name="siret" value="${v("siret")}" inputmode="numeric"></label>
           <label class="field">N° RPPS ou ADELI<input name="rpps" value="${v("rpps")}" inputmode="numeric"></label>
           <label class="field full">Adresse e-mail *<input type="email" name="email" required value="${v("email")}" autocomplete="email"></label>
-          <label class="field">Mot de passe *<input type="password" name="password" required autocomplete="new-password" minlength="10"></label>
-          <label class="field">Confirmation *<input type="password" name="password2" required autocomplete="new-password" minlength="10"></label>
+          <label class="field">Mot de passe *<div class="password-field"><input type="password" name="password" required autocomplete="new-password" minlength="10">${passwordToggle()}</div></label>
+          <label class="field">Confirmation *<div class="password-field"><input type="password" name="password2" required autocomplete="new-password" minlength="10">${passwordToggle()}</div></label>
         </div>
         <p class="small muted">10 caractères minimum, combinant au moins trois types de caractères.</p>
         <label class="field inline">
@@ -133,8 +133,8 @@ function resetPage(ctx, { token, error }) {
       <form method="post" action="/reinitialiser" class="stack" style="margin-top:24px">
         <input type="hidden" name="_csrf" value="${esc(ctx.csrfToken)}">
         <input type="hidden" name="token" value="${esc(token)}">
-        <label class="field">Nouveau mot de passe<input type="password" name="password" required minlength="10" autocomplete="new-password"></label>
-        <label class="field">Confirmation<input type="password" name="password2" required minlength="10" autocomplete="new-password"></label>
+        <label class="field">Nouveau mot de passe<div class="password-field"><input type="password" name="password" required minlength="10" autocomplete="new-password">${passwordToggle()}</div></label>
+        <label class="field">Confirmation<div class="password-field"><input type="password" name="password2" required minlength="10" autocomplete="new-password">${passwordToggle()}</div></label>
         <button class="btn primary" type="submit">Enregistrer</button>
       </form>
     </div>
@@ -436,9 +436,9 @@ function accountProfile(ctx, { addresses, message, error }) {
           <form method="post" action="/compte/mot-de-passe" class="stack" style="margin-top:14px">
             <input type="hidden" name="_csrf" value="${esc(ctx.csrfToken)}">
             <div class="bo-form-grid">
-              <label class="field">Mot de passe actuel<input type="password" name="current" required autocomplete="current-password"></label>
-              <label class="field">Nouveau<input type="password" name="password" required minlength="10" autocomplete="new-password"></label>
-              <label class="field">Confirmation<input type="password" name="password2" required minlength="10" autocomplete="new-password"></label>
+              <label class="field">Mot de passe actuel<div class="password-field"><input type="password" name="current" required autocomplete="current-password">${passwordToggle()}</div></label>
+              <label class="field">Nouveau<div class="password-field"><input type="password" name="password" required minlength="10" autocomplete="new-password">${passwordToggle()}</div></label>
+              <label class="field">Confirmation<div class="password-field"><input type="password" name="password2" required minlength="10" autocomplete="new-password">${passwordToggle()}</div></label>
             </div>
             <button class="btn secondary" type="submit">Mettre à jour</button>
           </form>

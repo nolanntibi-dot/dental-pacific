@@ -333,6 +333,10 @@ label.field textarea {
 label.field textarea { height: auto; padding: 12px 13px; min-height: 110px; resize: vertical; }
 label.field input:focus, label.field select:focus, label.field textarea:focus { border-color: var(--navy); }
 label.field.inline { flex-direction: row; align-items: center; gap: 10px; }
+
+/* Le champ mot de passe garde de la place à droite pour le bouton œil. */
+label.field .password-field { width: 100%; }
+label.field .password-field input { padding-right: 48px; }
 label.field.inline input { height: auto; width: auto; }
 
 fieldset.pay-options { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; }
@@ -503,6 +507,7 @@ body.bo { background: var(--warm); }
 .inline-form { display: inline-flex; gap: 6px; align-items: center; margin: 0; }
 .inline-form input[type="number"],
 .inline-form input[type="text"],
+.inline-form input[type="password"],
 .inline-form select {
   height: 34px;
   padding: 0 9px;
@@ -511,6 +516,10 @@ body.bo { background: var(--warm); }
   outline: none;
   max-width: 170px;
 }
+
+.inline-form .password-field { display: inline-flex; }
+.inline-form .password-field input { max-width: 130px; padding-right: 34px; }
+.inline-form .password-toggle { width: 32px; }
 
 .bo-two { display: grid; grid-template-columns: 1.5fr 1fr; gap: 24px; align-items: start; }
 .bo-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
