@@ -1,0 +1,30 @@
+{
+  "name": "dental-pacific",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dental Pacific — e-commerce B2B orthodontie (catalogue pinces, stocks, commandes, facturation, back-office).",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "seed": "node src/db/seed.js",
+    "reset": "node src/db/seed.js --reset",
+    "check": "node scripts/smoke-test.js",
+    "optimize:images": "node scripts/optimize-images.js",
+    "export:woocommerce": "node scripts/export-woocommerce.js",
+    "check:render": "node scripts/render-check.js",
+    "check:all": "node scripts/smoke-test.js && node scripts/render-check.js",
+    "start:prod": "node src/db/seed.js && node src/server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "multer": "^2.2.0",
+    "pdfkit": "^0.15.2"
+  },
+  "devDependencies": {
+    "sharp": "^0.35.4"
+  }
+}

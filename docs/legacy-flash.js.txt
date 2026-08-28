@@ -1,0 +1,28 @@
+"use strict";
+
+const auth = require("./auth");
+
+const COOKIE = "dp_flash";
+
+/** Dépose un message à afficher après une redirection (motif PRG). */
+function set(res, type, message) {
+  const payload = Buffer.from(JSON.stringify({ type, message })).toString("base64url");
+  auth.setCookie(res, COOKIE, auth.sign(payload), { maxAgeMs: 30000 });
+}
+
+/** Lit et consomme le message. */
+function take(req, res) {
+  const raw = auth.parseCookies(req.headers.cookie)[COOKIE];
+  const value = auth.unsign(raw);
+  if (!value) return null;
+  auth.clearCookie(res, COOKIE);
+  try {
+    const parsed = JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
+    if (!parsed || typeof parsed.message !== "string") return null;
+    return { type: ["success", "error", "info"].includes(parsed.type) ? parsed.type : "info", message: parsed.message };
+  } catch {
+    return null;
+  }
+}
+
+module.exports = { set, take };

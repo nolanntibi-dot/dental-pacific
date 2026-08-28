@@ -1,0 +1,249 @@
+"use strict";
+
+const config = require("../config");
+
+/** Échappement HTML — utilisé sur toute valeur dynamique injectée dans le DOM. */
+function esc(value) {
+  return String(value === undefined || value === null ? "" : value).replace(
+    /[&<>"']/g,
+    (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" })[char]
+  );
+}
+
+/** Attribut JSON sûr pour les scripts front (pas de </script> ni de guillemet). */
+function jsonAttr(value) {
+  return esc(JSON.stringify(value));
+}
+
+const ICONS = {
+  search: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>',
+  bag: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"></path><path d="M3 6h18"></path><path d="M16 10a4 4 0 0 1-8 0"></path></svg>',
+  trash: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>',
+  chevron: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg>',
+  shield: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path></svg>',
+  microscope: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18h8"></path><path d="M3 22h18"></path><path d="M14 22a7 7 0 1 0 0-14h-1"></path><path d="M9 14h2"></path><path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z"></path><path d="M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3"></path></svg>',
+  package: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m16 16 2 2 4-4"></path><path d="M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14"></path><path d="m7.5 4.27 9 5.15"></path><polyline points="3.29 7 12 12 20.71 7"></polyline><line x1="12" x2="12" y1="22" y2="12"></line></svg>',
+  repeat: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2 9 3-3 3 3"></path><path d="M13 18H7a2 2 0 0 1-2-2V6"></path><path d="m22 15-3 3-3-3"></path><path d="M11 6h6a2 2 0 0 1 2 2v10"></path></svg>',
+  sail: '<svg viewBox="0 0 120 100" class="brand-sail" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M20 90 C 50 65 95 15 110 5 C 95 40 90 70 80 85 C 60 90 40 92 20 90 Z"></path><path d="M85 85 C 95 65 112 30 115 20 C 105 50 105 75 95 88 C 92 88 88 87 85 85 Z"></path></svg>'
+};
+
+function sessionLabel(user) {
+  if (!user) return null;
+  if (user.role === "direction") return { href: "/admin", label: "Direction" };
+  if (user.role === "employe") return { href: "/equipe", label: "Espace équipe" };
+  return { href: "/compte", label: user.company || `${user.first_name} ${user.last_name}`.trim() || "Mon compte" };
+}
+
+function header(ctx) {
+  const session = sessionLabel(ctx.user);
+  const count = ctx.cartCount || 0;
+  const staffLink =
+    ctx.user && (ctx.user.role === "employe" || ctx.user.role === "direction")
+      ? `<a href="${ctx.user.role === "direction" ? "/admin" : "/equipe"}">Back-office</a>`
+      : "";
+
+  return `
+  <header class="site-header">
+    <div class="top-bar">
+      <span>Charenton-le-Pont · France</span>
+      <span>Livraison cabinet 48 h</span>
+      <span>Dispositifs certifiés CE</span>
+      ${session
+        ? `<a href="${esc(session.href)}" class="session-link">${esc(session.label)}</a>`
+        : '<a href="/connexion">Connexion</a>'}
+    </div>
+    <div class="header-inner">
+      <a href="/" class="brand" aria-label="Dental Pacific — accueil">
+        ${ICONS.sail}
+        <span class="brand-wordmark">
+          <span>Médical-</span>
+          <strong>Dental Pacific</strong>
+        </span>
+      </a>
+
+      <nav class="main-nav" aria-label="Navigation principale">
+        <a href="/catalogue">Catalogue</a>
+        <a href="/#familles">Familles</a>
+        <a href="/livraison">Commande &amp; livraison</a>
+        <a href="/contact">Contact</a>
+        ${staffLink}
+      </nav>
+
+      <div class="header-actions">
+        <a class="header-search" href="/catalogue#recherche" aria-label="Rechercher une référence">${ICONS.search}</a>
+        <a class="cabinet-btn" href="${session ? esc(session.href) : "/connexion"}">${session ? esc(session.label) : "Connexion"}</a>
+        <a class="cart-btn" href="/panier" aria-label="Voir mon panier" data-cart-link>
+          ${ICONS.bag}
+          <span id="cartCount">${count}</span>
+        </a>
+      </div>
+    </div>
+  </header>`;
+}
+
+function footer(ctx) {
+  const year = new Date().getFullYear();
+  return `
+  <footer class="footer">
+    <div class="footer-inner">
+      <div>
+        ${ICONS.sail}
+        <strong style="font-family:var(--serif);font-size:26px;display:block;margin-top:12px">Dental Pacific</strong>
+        <p style="max-width:34ch;color:var(--footer-blue);font-size:13px;line-height:1.7;margin-top:12px">
+          Distributeur indépendant de matériel dentaire pour cabinets et laboratoires.
+          ${esc(config.company.address)}, ${esc(config.company.postalCode)} ${esc(config.company.city)}.
+        </p>
+      </div>
+      <div>
+        <span class="aside-label">Gamme</span>
+        <a href="/catalogue">Pinces d'orthodontie</a>
+        <a href="/catalogue?famille=coupe">Coupe &amp; arcs</a>
+        <a href="/catalogue?famille=ligature">Ligature &amp; pose</a>
+        <a href="/catalogue?famille=distal">Distal-end &amp; sertissage</a>
+      </div>
+      <div>
+        <span class="aside-label">Commande</span>
+        <a href="/panier">Mon panier</a>
+        <a href="/livraison">Livraison &amp; retours</a>
+        <a href="/compte">Espace cabinet</a>
+        <a href="/contact">Nous écrire</a>
+      </div>
+      <div>
+        <span class="aside-label">Informations</span>
+        <a href="/mentions-legales">Mentions légales</a>
+        <a href="/cgv">Conditions générales de vente</a>
+        <a href="/confidentialite">Confidentialité &amp; RGPD</a>
+        <a href="/cookies">Cookies</a>
+        <a href="/conformite">Conformité dispositifs médicaux</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© ${year} ${esc(config.company.legalName)} — ${esc(config.company.rcs)}</span>
+      <span>${esc(config.company.email)} · ${esc(config.company.phone)}</span>
+    </div>
+  </footer>`;
+}
+
+function cookieBanner() {
+  return `
+  <div class="cookie-banner" id="cookieBanner" hidden>
+    <div>
+      <strong>Cookies</strong>
+      <p>Ce site dépose uniquement les cookies nécessaires à son fonctionnement (session, panier, sécurité).
+      La mesure d'audience est désactivée par défaut et ne sera activée qu'avec votre accord.
+      <a href="/cookies">En savoir plus</a></p>
+    </div>
+    <div class="cookie-actions">
+      <button type="button" class="btn secondary" data-consent="refuse">Refuser la mesure d'audience</button>
+      <button type="button" class="btn primary" data-consent="accept">Tout accepter</button>
+    </div>
+  </div>`;
+}
+
+/**
+ * Gabarit de page. `ctx` porte l'utilisateur, le panier, les réglages ;
+ * `options` le titre, la description et le corps.
+ */
+function layout(ctx, { title, description = "", body, bodyClass = "", scripts = [], canonical = "" }) {
+  const fullTitle = title ? `${title} · Dental Pacific` : "Dental Pacific";
+  const banner = ctx.settings?.banner_message
+    ? `<div class="site-banner">${esc(ctx.settings.banner_message)}</div>`
+    : "";
+
+  return `<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>${esc(fullTitle)}</title>
+<meta name="description" content="${esc(description || "Pinces d'orthodontie professionnelles — catalogue, stock et commande en ligne pour cabinets et praticiens.")}">
+<meta name="robots" content="index,follow">
+<meta property="og:title" content="${esc(fullTitle)}">
+<meta property="og:description" content="${esc(description)}">
+<meta property="og:type" content="website">
+${canonical ? `<link rel="canonical" href="${esc(canonical)}">` : ""}
+<link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/assets/css/fonts.css">
+<link rel="stylesheet" href="/assets/css/base.css">
+<link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body class="${esc(bodyClass)}" data-csrf="${esc(ctx.csrfToken || "")}">
+<noscript><div class="noscript-banner">Certaines fonctions (panier instantané, filtres) nécessitent JavaScript. La navigation et la commande restent possibles sans.</div></noscript>
+${banner}
+${header(ctx)}
+${body}
+${footer(ctx)}
+${cookieBanner()}
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/assets/js/app.js"></script>
+${scripts.map((src) => `<script src="${esc(src)}"></script>`).join("\n")}
+</body>
+</html>`;
+}
+
+/** Gabarit dépouillé pour le back-office (pas de navigation boutique). */
+function backofficeLayout(ctx, { title, body, active = "", scripts = [] }) {
+  const isAdmin = ctx.user?.role === "direction";
+  const nav = [
+    { href: "/equipe", label: "Tableau de bord", key: "dashboard" },
+    { href: "/equipe/commandes", label: "Commandes", key: "orders" },
+    { href: "/equipe/messages", label: "Messages", key: "messages" },
+    { href: "/equipe/stock", label: "Stock", key: "stock" },
+    { href: "/equipe/clients", label: "Clients", key: "clients" }
+  ];
+  const adminNav = [
+    { href: "/admin", label: "Direction", key: "admin" },
+    { href: "/admin/produits", label: "Produits", key: "products" },
+    { href: "/admin/utilisateurs", label: "Utilisateurs", key: "users" },
+    { href: "/admin/reglages", label: "Réglages", key: "settings" },
+    { href: "/admin/journal", label: "Journal", key: "audit" }
+  ];
+
+  const link = (item) =>
+    `<a href="${esc(item.href)}" class="bo-nav-link${active === item.key ? " active" : ""}">${esc(item.label)}</a>`;
+
+  return `<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)} · Back-office Dental Pacific</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/assets/css/fonts.css">
+<link rel="stylesheet" href="/assets/css/base.css">
+<link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body class="bo" data-csrf="${esc(ctx.csrfToken || "")}">
+<div class="bo-shell">
+  <aside class="bo-side">
+    <a href="/" class="bo-brand">${ICONS.sail}<span>Dental Pacific</span></a>
+    <p class="bo-role">${esc(isAdmin ? "Direction" : "Équipe")} · ${esc(ctx.user?.email || "")}</p>
+    <nav class="bo-nav">
+      <span class="bo-nav-title">Exploitation</span>
+      ${nav.map(link).join("")}
+      ${isAdmin ? `<span class="bo-nav-title">Direction</span>${adminNav.map(link).join("")}` : ""}
+      <span class="bo-nav-title">Compte</span>
+      <a class="bo-nav-link" href="/">Voir le site</a>
+      <form method="post" action="/deconnexion" class="bo-logout">
+        <input type="hidden" name="_csrf" value="${esc(ctx.csrfToken || "")}">
+        <button type="submit" class="bo-nav-link as-button">Se déconnecter</button>
+      </form>
+    </nav>
+  </aside>
+  <main class="bo-main">
+    ${body}
+  </main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/assets/js/backoffice.js"></script>
+${scripts.map((src) => `<script src="${esc(src)}"></script>`).join("\n")}
+</body>
+</html>`;
+}
+
+module.exports = { esc, jsonAttr, layout, backofficeLayout, header, footer, ICONS };

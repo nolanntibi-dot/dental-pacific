@@ -1,0 +1,828 @@
+"use strict";
+
+const { esc, backofficeLayout, ICONS } = require("./layout");
+const { euros } = require("../lib/money");
+const { statusPill, STATUS_LABELS } = require("./account");
+
+function pageHead(title, subtitle, actions = "") {
+  return `
+  <header class="bo-head">
+    <div>
+      <h1>${esc(title)}</h1>
+      ${subtitle ? `<p>${esc(subtitle)}</p>` : ""}
+    </div>
+    ${actions ? `<div class="bo-head-actions">${actions}</div>` : ""}
+  </header>`;
+}
+
+function flashBlock(flash) {
+  if (!flash) return "";
+  return `<div class="flash ${esc(flash.type)}">${esc(flash.message)}</div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Tableau de bord équipe
+// ---------------------------------------------------------------------------
+
+function dashboard(ctx, { stats, recentOrders, openThreads, lowStock, flash }) {
+  const body = `
+    ${pageHead("Tableau de bord", `Bonjour ${ctx.user.first_name || ctx.user.email}. Voici l'activité du jour.`)}
+    ${flashBlock(flash)}
+    <div class="stats-grid">
+      <article class="stat-card"><span>Commandes à traiter</span><strong>${stats.toProcess}</strong></article>
+      <article class="stat-card"><span>Messages ouverts</span><strong>${stats.openThreads}</strong></article>
+      <article class="stat-card"><span>Références en alerte stock</span><strong>${stats.lowStock}</strong></article>
+      <article class="stat-card"><span>Chiffre d'affaires 30 j</span><strong>${esc(euros(stats.revenue30d))}</strong></article>
+    </div>
+
+    <section class="bo-panel">
+      <div class="admin-panel-head"><h2>Commandes récentes</h2><a class="text-link" href="/equipe/commandes">Toutes les commandes ${ICONS.chevron}</a></div>
+      ${recentOrders.length
+        ? `<table class="admin-table">
+             <thead><tr><th>Référence</th><th>Client</th><th>Date</th><th>Montant</th><th>Statut</th><th></th></tr></thead>
+             <tbody>${recentOrders
+               .map(
+                 (order) => `<tr>
+                   <td><strong>${esc(order.reference)}</strong></td>
+                   <td>${esc(order.customer_company || order.customer_name)}</td>
+                   <td>${esc(order.created_at)}</td>
+                   <td>${esc(euros(order.total_cents))}</td>
+                   <td>${statusPill(order.status)}</td>
+                   <td><a class="text-link" href="/equipe/commandes/${esc(order.reference)}">Ouvrir</a></td>
+                 </tr>`
+               )
+               .join("")}</tbody>
+           </table>`
+        : '<div class="staff-empty">Aucune commande pour le moment.</div>'}
+    </section>
+
+    <div class="bo-two-col">
+      <section class="bo-panel">
+        <div class="admin-panel-head"><h2>Messages en attente</h2><a class="text-link" href="/equipe/messages">Boîte de réception ${ICONS.chevron}</a></div>
+        ${openThreads.length
+          ? `<ul class="bo-list">${openThreads
+              .map(
+                (thread) => `<li>
+                  <a href="/equipe/messages?fil=${thread.id}"><strong>${esc(thread.subject)}</strong></a>
+                  <span>${esc(thread.client_label)}</span>
+                  <span class="status-pill low">${esc(thread.status)}</span>
+                </li>`
+              )
+              .join("")}</ul>`
+          : '<div class="staff-empty">Aucun message en attente.</div>'}
+      </section>
+
+      <section class="bo-panel">
+        <div class="admin-panel-head"><h2>Alertes stock</h2><a class="text-link" href="/equipe/stock">Gérer le stock ${ICONS.chevron}</a></div>
+        ${lowStock.length
+          ? `<ul class="bo-list">${lowStock
+              .map(
+                (variant) => `<li>
+                  <a href="/equipe/stock#sku-${esc(variant.sku)}"><strong>${esc(variant.ref)}</strong> ${esc(variant.name)}</a>
+                  <span>${esc(variant.label)}</span>
+                  <span class="status-pill ${variant.stock - variant.reserved <= 0 ? "out" : "low"}">${variant.stock - variant.reserved} en stock</span>
+                </li>`
+              )
+              .join("")}</ul>`
+          : '<div class="staff-empty">Aucune alerte stock.</div>'}
+      </section>
+    </div>`;
+
+  return backofficeLayout(ctx, { title: "Tableau de bord", body, active: "dashboard" });
+}
+
+// ---------------------------------------------------------------------------
+// Commandes
+// ---------------------------------------------------------------------------
+
+function orderList(ctx, { orders, status, query, flash }) {
+  const filters = ["", "en_attente", "payee", "en_preparation", "expediee", "livree", "annulee"];
+  const body = `
+    ${pageHead("Commandes", `${orders.length} commande(s) affichée(s)`)}
+    ${flashBlock(flash)}
+    <form class="bo-filters" method="get" action="/equipe/commandes">
+      <input type="search" name="q" value="${esc(query)}" placeholder="Référence, client, e-mail…">
+      <select name="statut">
+        ${filters
+          .map(
+            (value) =>
+              `<option value="${esc(value)}" ${status === value ? "selected" : ""}>${value ? esc(STATUS_LABELS[value] || value) : "Tous les statuts"}</option>`
+          )
+          .join("")}
+      </select>
+      <button class="btn primary small" type="submit">Filtrer</button>
+      <a class="btn secondary small" href="/equipe/commandes">Réinitialiser</a>
+    </form>
+
+    <section class="bo-panel">
+      ${orders.length
+        ? `<table class="admin-table">
+             <thead><tr><th>Référence</th><th>Client</th><th>Date</th><th>Articles</th><th>Montant TTC</th><th>Paiement</th><th>Statut</th><th></th></tr></thead>
+             <tbody>${orders
+               .map(
+                 (order) => `<tr>
+                   <td><strong>${esc(order.reference)}</strong></td>
+                   <td>${esc(order.customer_company || order.customer_name)}<br><small>${esc(order.customer_email)}</small></td>
+                   <td>${esc(order.created_at)}</td>
+                   <td>${order.item_count}</td>
+                   <td>${esc(euros(order.total_cents))}</td>
+                   <td><span class="status-pill ${order.payment_status === "payee" ? "ok" : "low"}">${esc(order.payment_status)}</span></td>
+                   <td>${statusPill(order.status)}</td>
+                   <td><a class="text-link" href="/equipe/commandes/${esc(order.reference)}">Ouvrir</a></td>
+                 </tr>`
+               )
+               .join("")}</tbody>
+           </table>`
+        : '<div class="staff-empty">Aucune commande ne correspond à ce filtre.</div>'}
+    </section>`;
+
+  return backofficeLayout(ctx, { title: "Commandes", body, active: "orders" });
+}
+
+function orderDetail(ctx, { order, items, events, invoice, flash }) {
+  const shipping = safeJson(order.shipping_json);
+  const statusOptions = Object.keys(STATUS_LABELS)
+    .map((key) => `<option value="${key}" ${order.status === key ? "selected" : ""}>${esc(STATUS_LABELS[key])}</option>`)
+    .join("");
+
+  const body = `
+    ${pageHead(`Commande ${order.reference}`, `${order.customer_company || order.customer_name} · ${order.customer_email}`,
+      `<a class="btn secondary small" href="/equipe/commandes">← Retour</a>` +
+      (invoice ? `<a class="btn secondary small" href="/factures/${esc(invoice.number)}.pdf">Facture PDF</a>` : ""))}
+    ${flashBlock(flash)}
+
+    <div class="bo-two-col">
+      <section class="bo-panel">
+        <div class="admin-panel-head"><h2>Articles</h2></div>
+        <table class="admin-table">
+          <thead><tr><th>Réf.</th><th>Désignation</th><th>Qté</th><th>P.U. HT</th><th>Total HT</th></tr></thead>
+          <tbody>${items
+            .map(
+              (item) => `<tr>
+                <td>${esc(item.ref)}</td>
+                <td>${esc(item.name)}${item.variant_label && item.variant_label !== "Standard" ? ` <em>· ${esc(item.variant_label)}</em>` : ""}</td>
+                <td>${item.qty}</td>
+                <td>${esc(euros(item.unit_cents))}</td>
+                <td>${esc(euros(item.total_cents))}</td>
+              </tr>`
+            )
+            .join("")}</tbody>
+        </table>
+        <div class="order-totals">
+          <div class="summary-row"><span>Total HT</span><strong>${esc(euros(order.subtotal_cents))}</strong></div>
+          ${order.discount_cents ? `<div class="summary-row discount"><span>Remise</span><strong>− ${esc(euros(order.discount_cents))}</strong></div>` : ""}
+          <div class="summary-row"><span>Livraison</span><strong>${esc(euros(order.shipping_cents))}</strong></div>
+          <div class="summary-row"><span>TVA</span><strong>${esc(euros(order.vat_cents))}</strong></div>
+          <div class="summary-row total"><span>Total TTC</span><strong>${esc(euros(order.total_cents))}</strong></div>
+        </div>
+      </section>
+
+      <div class="bo-stack">
+        <section class="bo-panel">
+          <div class="admin-panel-head"><h2>Traitement</h2></div>
+          <form method="post" action="/equipe/commandes/${esc(order.reference)}/statut" class="admin-form">
+            <input type="hidden" name="_csrf" value="${esc(ctx.csrfToken)}">
+            <label>Statut de la commande<select name="status">${statusOptions}</select></label>
+            <label>Statut de paiement
+              <select name="paymentStatus">
+                ${["en_attente", "payee", "echouee", "remboursee", "a_30j"]
+                  .map((value) => `<option value="${value}" ${order.payment_status === value ? "selected" : ""}>${value}</option>`)
+                  .join("")}
+              </select>
+            </label>
+            <button class="btn primary" type="submit">Mettre à jour</button>
+          </form>
+        </section>
+
+        <section class="bo-panel">
+          <div class="admin-panel-head"><h2>Expédition</h2></div>
+          <form method="post" action="/equipe/commandes/${esc(order.reference)}/expedition" class="admin-form">
+            <input type="hidden" name="_csrf" value="${esc(ctx.csrfToken)}">
+            <label>Transporteur
+              <select name="carrier">
+                ${["", "Colissimo", "Chronopost", "DHL", "Retrait sur place"]
+                  .map((value) => `<option value="${esc(value)}" ${order.carrier === value ? "selected" : ""}>${value || "— à définir —"}</option>`)
+                  .join("")}
+              </select>
+            </label>
+            <label>Numéro de suivi<input name="trackingNumber" value="${esc(order.tracking_number)}"></label>
+            <label>URL de suivi<input name="trackingUrl" value="${esc(order.tracking_url)}" placeholder="https://…"></label>
+            <button class="btn primary" type="submit">Enregistrer et notifier le client</button>
+          </form>
+          <div class="bo-address">
+            <span class="aside-label">Adresse de livraison</span>
+            <p>${esc(shipping.recipient || order.customer_name)}<br>
+            ${esc(shipping.line1 || "")}<br>${shipping.line2 ? `${esc(shipping.line2)}<br>` : ""}
+            ${esc(shipping.postal_code || "")} ${esc(shipping.city || "")}<br>${esc(shipping.country || "")}</p>
+          </div>
+        </section>
+
+        <section class="bo-panel">
+          <div class="admin-panel-head"><h2>Note interne</h2></div>
+          <form method="post" action="/equipe/commandes/${esc(order.reference)}/note" class="admin-form">
+            <input type="hidden" name="_csrf" value="${esc(ctx.csrfToken)}">
+            <textarea name="internalNote" rows="4" placeholder="Visible uniquement par l'équipe">${esc(order.internal_note)}</textarea>
+            <button class="btn secondary" type="submit">Enregistrer la note</button>
+          </form>
+        </section>
+
+        ${!invoice
+          ? `<section class="bo-panel">
+               <div class="admin-panel-head"><h2>Facturation</h2></div>
+               <form method="post" action="/equipe/commandes/${esc(order.reference)}/facture">
+                 <input type="hidden" name="_csrf" value="${esc(ctx.csrfToken)}">
+                 <button class="btn primary" type="submit">Émettre la facture</button>
+               </form>
+             </section>`
+          : ""}
+      </div>
+    </div>
+
+    <section class="bo-panel">
+      <div class="admin-panel-head"><h2>Historique</h2></div>
+      <ol class="timeline">
+        ${events
+          .map(
+            (event) => `<li><strong>${esc(event.label)}</strong><span>${esc(event.detail)}</span>
+              <time>${esc(event.created_at)}${event.first_name ? ` · ${esc(event.first_name)} ${esc(event.last_name)}` : ""}</time></li>`
+          )
+          .join("")}
+      </ol>
+    </section>`;
+
+  return backofficeLayout(ctx, { title: `Commande ${order.reference}`, body, active: "orders" });
+}
+
+// ---------------------------------------------------------------------------
+// Messagerie
+// ---------------------------------------------------------------------------
+
+function messages(ctx, { threads, activeThread, messages: thread, flash, filter }) {
+  const body = `
+    ${pageHead("Messages", "Demandes clients, devis et questions techniques")}
+    ${flashBlock(flash)}
+    <div class="bo-filters">
+      ${["", "nouveau", "en_cours", "resolu"]
+        .map(
+          (value) =>
+            `<a class="btn ${filter === value ? "primary" : "secondary"} small" href="/equipe/messages${value ? `?statut=${value}` : ""}">${value || "Tous"}</a>`
+        )
+        .join("")}
+    </div>
+    <section class="staff-layout">
+      <aside class="staff-inbox">
+        <div class="staff-thread-list">
+          ${threads.length
+            ? threads
+                .map(
+                  (item) => `<a class="staff-thread${activeThread && item.id === activeThread.id ? " active" : ""}"
+                       href="/equipe/messages?fil=${item.id}${filter ? `&statut=${esc(filter)}` : ""}">
+                     <strong>${esc(item.subject)}</strong>
+                     <span>${esc(item.client_label)}</span>
+                     <span class="staff-thread-meta">${esc(item.updated_at)} ${item.unread ? '<em class="unread-dot" title="Non lu"></em>' : ""}</span>
+                     <span class="status-pill ${item.status === "resolu" ? "ok" : "low"}">${esc(item.status)}</span>
+                   </a>`
+                )
+                .join("")
+            : '<div class="staff-empty">Aucune conversation.</div>'}
+        </div>
+      </aside>
+
+      <div class="staff-conversation">
+        ${activeThread
+          ? `<div class="staff-conversation-head">
+               <div>
+                 <h3>${esc(activeThread.subject)}</h3>
+                 <p>${esc(activeThread.client_label)} · ${esc(activeThread.contact || "")}</p>
+               </div>
+               <form method="post" action="/equipe/messages/${activeThread.id}/statut" class="inline-form">
+                 <input type="hidden" name="_csrf" value="${esc(ctx.csrfToken)}">
+                 <select name="status" onchange="this.form.submit()">
+                   ${["nouveau", "en_cours", "resolu"]
+                     .map((value) => `<option value="${value}" ${activeThread.status === value ? "selected" : ""}>${value}</option>`)
+                     .join("")}
+                 </select>
+                 <noscript><button class="btn secondary small" type="submit">Appliquer</button></noscript>
+               </form>
+             </div>
+             <div class="staff-messages">
+               ${thread
+                 .map(
+                   (message) => `<div class="staff-message ${message.author_side === "client" ? "from-client" : "from-team"}">
+                      <span class="staff-message-author">${esc(message.author_name || (message.author_side === "client" ? "Client" : "Équipe"))}</span>
+                      <p>${esc(message.body).replace(/\n/g, "<br>")}</p>
+                      <time>${esc(message.created_at)}</time>
+                    </div>`
+                 )
+                 .join("")}
+             </div>
+             <form method="post" action="/equipe/messages/${activeThread.id}/repondre" class="staff-reply-form">
+               <input type="hidden" name="_csrf" value="${esc(ctx.csrfToken)}">
+               <div class="staff-quick-replies">
+                 <button type="button" data-quick="Bonjour, la référence est disponible en stock et peut partir aujourd'hui.">Disponible</button>
+                 <button type="button" data-quick="Bonjour, cette référence est en réapprovisionnement, livraison estimée sous 10 jours ouvrés.">Réappro</button>
+                 <button type="button" data-quick="Bonjour, votre devis est en préparation, vous le recevrez avant la fin de journée.">Devis en cours</button>
+               </div>
+               <textarea name="body" rows="4" required placeholder="Votre réponse au client…"></textarea>
+               <button class="btn primary" type="submit">Répondre</button>
+             </form>`
+          : '<div class="staff-conversation-empty">Sélectionnez une conversation dans la liste.</div>'}
+      </div>
+    </section>`;
+
+  return backofficeLayout(ctx, { title: "Messages", body, active: "messages" });
+}
+
+// ---------------------------------------------------------------------------
+// Stock
+// ---------------------------------------------------------------------------
+
+function stock(ctx, { variants, movements, query, flash }) {
+  const body = `
+    ${pageHead("Stock", "Quantités disponibles, seuils d'alerte et mouvements")}
+    ${flashBlock(flash)}
+    <form class="bo-filters" method="get" action="/equipe/stock">
+      <input type="search" name="q" value="${esc(query)}" placeholder="Référence, désignation, SKU…">
+      <button class="btn primary small" type="submit">Rechercher</button>
+      <a class="btn secondary small" href="/equipe/stock">Tout afficher</a>
+    </form>
+
+    <section class="bo-panel">
+      <div class="admin-panel-head"><h2>Inventaire</h2><span class="staff-stock-count">${variants.length} déclinaison(s)</span></div>
+      <table class="admin-table staff-stock-table">
+        <thead><tr><th>Réf.</th><th>Désignation</th><th>SKU</th><th>Stock</th><th>Seuil</th><th>Ajustement</th></tr></thead>
+        <tbody>
+          ${variants
+            .map(
+              (variant) => `<tr id="sku-${esc(variant.sku)}" class="${variant.stock - variant.reserved <= variant.stock_alert ? "row-alert" : ""}">
+                <td><strong>${esc(variant.ref)}</strong></td>
+                <td>${esc(variant.name)}<br><small>${esc(variant.label)}</small></td>
+                <td><code>${esc(variant.sku)}</code></td>
+                <td><strong>${variant.stock}</strong>${variant.reserved ? ` <small>(${variant.reserved} réservé)</small>` : ""}</td>
+                <td>${variant.stock_alert}</td>
+                <td>
+                  <form method="post" action="/equipe/stock/${variant.id}" class="stock-input-row">
+                    <input type="hidden" name="_csrf" value="${esc(ctx.csrfToken)}">
+                    <input class="stock-input" type="number" name="delta" value="0" step="1" aria-label="Ajustement pour ${esc(variant.sku)}">
+                    <input type="text" name="note" placeholder="Motif (réception, casse…)" aria-label="Motif">
+                    <button class="btn secondary small" type="submit">Appliquer</button>
+                  </form>
+                </td>
+              </tr>`
+            )
+            .join("")}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="bo-panel">
+      <div class="admin-panel-head"><h2>Derniers mouvements</h2></div>
+      <table class="admin-table">
+        <thead><tr><th>Date</th><th>SKU</th><th>Variation</th><th>Motif</th><th>Note</th></tr></thead>
+        <tbody>
+          ${movements
+            .map(
+              (movement) => `<tr>
+                <td>${esc(movement.created_at)}</td>
+                <td><code>${esc(movement.sku)}</code></td>
+                <td class="${movement.delta < 0 ? "delta-neg" : "delta-pos"}">${movement.delta > 0 ? "+" : ""}${movement.delta}</td>
+                <td>${esc(movement.reason)}</td>
+                <td>${esc(movement.note)}</td>
+              </tr>`
+            )
+            .join("")}
+        </tbody>
+      </table>
+    </section>`;
+
+  return backofficeLayout(ctx, { title: "Stock", body, active: "stock" });
+}
+
+// ---------------------------------------------------------------------------
+// Clients (vue équipe)
+// ---------------------------------------------------------------------------
+
+function clients(ctx, { customers, query, flash }) {
+  const isAdmin = ctx.user.role === "direction";
+  const body = `
+    ${pageHead("Clients", `${customers.length} compte(s) cabinet`)}
+    ${flashBlock(flash)}
+    <form class="bo-filters" method="get" action="/equipe/clients">
+      <input type="search" name="q" value="${esc(query)}" placeholder="Cabinet, e-mail, RPPS…">
+      <button class="btn primary small" type="submit">Rechercher</button>
+    </form>
+    <section class="bo-panel">
+      <table class="admin-table staff-account-table">
+        <thead><tr><th>Cabinet</th><th>Contact</th><th>RPPS / SIRET</th><th>Statut</th><th>Commandes</th><th>Total</th>${isAdmin ? "<th>Actions</th>" : ""}</tr></thead>
+        <tbody>
+          ${customers
+            .map(
+              (customer) => `<tr class="staff-account-row">
+                <td><strong>${esc(customer.company || "—")}</strong><br><small>${esc(customer.first_name)} ${esc(customer.last_name)}</small></td>
+                <td>${esc(customer.email)}<br><small>${esc(customer.phone)}</small></td>
+                <td>${esc(customer.rpps || "—")}<br><small>${esc(customer.siret || "")}</small></td>
+                <td><span class="status-pill ${customer.status === "actif" ? "ok" : customer.status === "suspendu" ? "out" : "low"}">${esc(customer.status)}</span></td>
+                <td>${customer.order_count}</td>
+                <td>${esc(euros(customer.total_spent || 0))}</td>
+                ${isAdmin
+                  ? `<td class="row-actions">
+                       ${customer.status !== "actif"
+                         ? `<form method="post" action="/admin/utilisateurs/${customer.id}/statut">
+                              <input type="hidden" name="_csrf" value="${esc(ctx.csrfToken)}">
+                              <input type="hidden" name="status" value="actif">
+                              <button class="link-button" type="submit">Valider</button>
+                            </form>`
+                         : `<form method="post" action="/admin/utilisateurs/${customer.id}/statut">
+                              <input type="hidden" name="_csrf" value="${esc(ctx.csrfToken)}">
+                              <input type="hidden" name="status" value="suspendu">
+                              <button class="link-button" type="submit">Suspendre</button>
+                            </form>`}
+                       <a class="link-button" href="/admin/utilisateurs?edit=${customer.id}">Modifier</a>
+                     </td>`
+                  : ""}
+              </tr>`
+            )
+            .join("")}
+        </tbody>
+      </table>
+    </section>`;
+
+  return backofficeLayout(ctx, { title: "Clients", body, active: "clients" });
+}
+
+// ---------------------------------------------------------------------------
+// Direction
+// ---------------------------------------------------------------------------
+
+function adminDashboard(ctx, { stats, topProducts, monthly, flash }) {
+  const maxRevenue = Math.max(...monthly.map((m) => m.revenue), 1);
+  const body = `
+    ${pageHead("Direction", "Vue d'ensemble de l'activité")}
+    ${flashBlock(flash)}
+    <div class="stats-grid">
+      <article class="stat-card"><span>CA total TTC</span><strong>${esc(euros(stats.revenueTotal))}</strong></article>
+      <article class="stat-card"><span>Commandes</span><strong>${stats.orderCount}</strong></article>
+      <article class="stat-card"><span>Panier moyen</span><strong>${esc(euros(stats.averageOrder))}</strong></article>
+      <article class="stat-card"><span>Comptes cabinet</span><strong>${stats.customerCount}</strong></article>
+      <article class="stat-card"><span>Valeur du stock HT</span><strong>${esc(euros(stats.stockValue))}</strong></article>
+      <article class="stat-card"><span>Références actives</span><strong>${stats.productCount}</strong></article>
+    </div>
+
+    <div class="bo-two-col">
+      <section class="bo-panel">
+        <div class="admin-panel-head"><h2>Chiffre d'affaires par mois</h2></div>
+        <div class="bar-chart">
+          ${monthly
+            .map(
+              (month) => `<div class="bar-col" title="${esc(month.label)} — ${esc(euros(month.revenue))}">
+                 <div class="bar" style="height:${Math.round((month.revenue / maxRevenue) * 100)}%"></div>
+                 <span>${esc(month.label)}</span>
+               </div>`
+            )
+            .join("")}
+        </div>
+      </section>
+
+      <section class="bo-panel">
+        <div class="admin-panel-head"><h2>Meilleures références</h2></div>
+        ${topProducts.length
+          ? `<table class="admin-table">
+               <thead><tr><th>Réf.</th><th>Désignation</th><th>Qté vendue</th><th>CA HT</th></tr></thead>
+               <tbody>${topProducts
+                 .map(
+                   (product) => `<tr>
+                     <td>${esc(product.ref)}</td><td>${esc(product.name)}</td>
+                     <td>${product.qty}</td><td>${esc(euros(product.revenue))}</td>
+                   </tr>`
+                 )
+                 .join("")}</tbody>
+             </table>`
+          : '<div class="staff-empty">Pas encore de ventes enregistrées.</div>'}
+      </section>
+    </div>`;
+
+  return backofficeLayout(ctx, { title: "Direction", body, active: "admin" });
+}
+
+function productList(ctx, { products, families, editing, variants, flash, query }) {
+  const familyOptions = (selected) =>
+    families
+      .map((family) => `<option value="${esc(family.key)}" ${selected === family.key ? "selected" : ""}>${esc(family.label)}</option>`)
+      .join("");
+
+  const editingForm = `
+    <section class="bo-panel" id="produit-form">
+      <div class="admin-panel-head">
+        <h2>${editing ? `Modifier ${esc(editing.ref)}` : "Ajouter une référence"}</h2>
+        ${editing ? '<a class="btn secondary small" href="/admin/produits">Annuler</a>' : ""}
+      </div>
+      <form method="post" action="${editing ? `/admin/produits/${editing.id}` : "/admin/produits"}"
+            class="admin-form" enctype="multipart/form-data">
+        <input type="hidden" name="_csrf" value="${esc(ctx.csrfToken)}">
+        <div class="form-grid">
+          <label>Référence<input name="ref" required value="${esc(editing?.ref || "")}" placeholder="OP 55"></label>
+          <label>Nom<input name="name" required value="${esc(editing?.name || "")}"></label>
+          <label>Famille<select name="familyKey">${familyOptions(editing?.family_key)}</select></label>
+          <label>Statut
+            <select name="status">
+              ${["actif", "brouillon", "archive"]
+                .map((value) => `<option value="${value}" ${editing?.status === value ? "selected" : ""}>${value}</option>`)
+                .join("")}
+            </select>
+          </label>
+          <label class="full">Résumé (une ligne)<input name="summary" value="${esc(editing?.summary || "")}"></label>
+          <label class="full">Description<textarea name="description" rows="4">${esc(editing?.description || "")}</textarea></label>
+          <label>Matériau<input name="material" value="${esc(editing?.material || "Acier inoxydable chirurgical")}"></label>
+          <label>Stérilisation<input name="sterilization" value="${esc(editing?.sterilization || "Autoclavable 134 °C")}"></label>
+          <label>Classe DM<input name="dmClass" value="${esc(editing?.dm_class || "I")}"></label>
+          <label>Fabricant<input name="manufacturer" value="${esc(editing?.manufacturer || "Dental Pacific")}"></label>
+          <label>Identifiant produit (UDI)<input name="udi" value="${esc(editing?.udi || "")}"></label>
+          <label>Ordre d'affichage<input name="sortOrder" type="number" value="${editing?.sort_order ?? 99}"></label>
+          <label class="full">Photo principale<input type="file" name="image" accept="image/jpeg,image/png,image/webp"></label>
+          <label class="full">Schéma technique<input type="file" name="drawing" accept="image/jpeg,image/png,image/webp"></label>
+          ${!editing ? '<label>Prix HT (€)<input name="price" required placeholder="72,00"></label><label>Stock initial<input name="stock" type="number" value="0"></label>' : ""}
+        </div>
+        <label class="consent-line">
+          <input type="checkbox" name="ceMarking" value="1" ${editing ? (editing.ce_marking ? "checked" : "") : "checked"}>
+          <span>Dispositif marqué CE</span>
+        </label>
+        <label class="consent-line">
+          <input type="checkbox" name="priceValidated" value="1" ${editing?.price_source === "valide" ? "checked" : ""}>
+          <span>Tarif validé par la direction (retire la mention « tarif de travail » sur la fiche)</span>
+        </label>
+        <button class="btn primary" type="submit">${editing ? "Enregistrer les modifications" : "Créer la référence"}</button>
+      </form>
+    </section>`;
+
+  // Chaque déclinaison est son propre formulaire : un <form> ne peut pas
+  // s'étendre sur plusieurs cellules d'un tableau, on utilise donc une grille.
+  const variantPanel = editing
+    ? `<section class="bo-panel">
+         <div class="admin-panel-head"><h2>Déclinaisons de ${esc(editing.ref)}</h2></div>
+         <div class="variant-editor">
+           <div class="variant-editor-head">
+             <span>SKU</span><span>Libellé</span><span>Prix HT (€)</span><span>Stock</span><span>Seuil</span><span>Statut</span><span></span>
+           </div>
+           ${variants
+             .map(
+               (variant) => `
+             <form method="post" action="/admin/variantes/${variant.id}" class="variant-editor-row">
+               <input type="hidden" name="_csrf" value="${esc(ctx.csrfToken)}">
+               <code>${esc(variant.sku)}</code>
+               <input name="label" value="${esc(variant.label)}" aria-label="Libellé">
+               <input name="price" value="${(variant.price_cents / 100).toFixed(2)}" aria-label="Prix HT">
+               <input name="stock" type="number" value="${variant.stock}" aria-label="Stock">
+               <input name="stockAlert" type="number" value="${variant.stock_alert}" aria-label="Seuil d'alerte">
+               <select name="status" aria-label="Statut">
+                 ${["actif", "archive"].map((value) => `<option value="${value}" ${variant.status === value ? "selected" : ""}>${value}</option>`).join("")}
+               </select>
+               <button class="btn secondary small" type="submit">Enregistrer</button>
+             </form>`
+             )
+             .join("")}
+         </div>
+         <form method="post" action="/admin/produits/${editing.id}/variantes" class="admin-form">
+           <input type="hidden" name="_csrf" value="${esc(ctx.csrfToken)}">
+           <h3>Ajouter une déclinaison</h3>
+           <div class="form-grid">
+             <label>Libellé<input name="label" required placeholder="Becs carbure de tungstène"></label>
+             <label>Nom de l'option<input name="optionName" value="Finition"></label>
+             <label>Prix HT (€)<input name="price" required placeholder="98,00"></label>
+             <label>Stock initial<input name="stock" type="number" value="0"></label>
+           </div>
+           <button class="btn secondary" type="submit">Ajouter la déclinaison</button>
+         </form>
+       </section>`
+    : "";
+
+  const body = `
+    ${pageHead("Produits", `${products.length} référence(s) au catalogue`,
+      '<a class="btn primary small" href="/admin/produits#produit-form">Ajouter une référence</a>')}
+    ${flashBlock(flash)}
+    <form class="bo-filters" method="get" action="/admin/produits">
+      <input type="search" name="q" value="${esc(query)}" placeholder="Référence ou désignation…">
+      <button class="btn primary small" type="submit">Rechercher</button>
+      <a class="btn secondary small" href="/admin/produits">Tout afficher</a>
+    </form>
+
+    <section class="bo-panel">
+      <table class="admin-table">
+        <thead><tr><th></th><th>Réf.</th><th>Désignation</th><th>Famille</th><th>Prix HT</th><th>Stock</th><th>Statut</th><th>Actions</th></tr></thead>
+        <tbody>
+          ${products
+            .map(
+              (product) => `<tr class="admin-product-row">
+                <td><img class="admin-thumb" src="${esc(product.image)}" alt="" loading="lazy"></td>
+                <td><strong>${esc(product.ref)}</strong></td>
+                <td><a href="/produit/${esc(product.slug)}" target="_blank" rel="noopener">${esc(product.name)}</a></td>
+                <td>${esc(product.family_label || "—")}</td>
+                <td>${esc(euros(product.min_price_cents || 0))}${product.price_source === "provisoire" ? ' <em class="tag-warn">provisoire</em>' : ""}</td>
+                <td>${product.available}</td>
+                <td><span class="status-pill ${product.status === "actif" ? "ok" : "low"}">${esc(product.status)}</span></td>
+                <td class="row-actions">
+                  <a class="link-button" href="/admin/produits?edit=${product.id}#produit-form">Modifier</a>
+                  <form method="post" action="/admin/produits/${product.id}/supprimer" onsubmit="return confirm('Archiver cette référence ?')">
+                    <input type="hidden" name="_csrf" value="${esc(ctx.csrfToken)}">
+                    <button class="link-button danger" type="submit">Archiver</button>
+                  </form>
+                </td>
+              </tr>`
+            )
+            .join("")}
+        </tbody>
+      </table>
+    </section>
+
+    ${variantPanel}
+    ${editingForm}`;
+
+  return backofficeLayout(ctx, { title: "Produits", body, active: "products" });
+}
+
+function userList(ctx, { users, editing, flash, query }) {
+  const body = `
+    ${pageHead("Utilisateurs", `${users.length} compte(s)`)}
+    ${flashBlock(flash)}
+    <form class="bo-filters" method="get" action="/admin/utilisateurs">
+      <input type="search" name="q" value="${esc(query)}" placeholder="Nom, e-mail, cabinet…">
+      <button class="btn primary small" type="submit">Rechercher</button>
+    </form>
+
+    <section class="bo-panel">
+      <table class="admin-table">
+        <thead><tr><th>Compte</th><th>Rôle</th><th>Statut</th><th>Conditions</th><th>Remise</th><th>Dernière connexion</th><th>Actions</th></tr></thead>
+        <tbody>
+          ${users
+            .map(
+              (user) => `<tr>
+                <td><strong>${esc(user.email)}</strong><br><small>${esc(user.company || `${user.first_name} ${user.last_name}`)}</small></td>
+                <td><span class="status-pill ${user.role === "direction" ? "gold" : user.role === "employe" ? "ok" : ""}">${esc(user.role)}</span></td>
+                <td><span class="status-pill ${user.status === "actif" ? "ok" : user.status === "suspendu" ? "out" : "low"}">${esc(user.status)}</span></td>
+                <td>${esc(user.payment_terms)}</td>
+                <td>${Math.round((Number(user.discount_rate) || 0) * 100)} %</td>
+                <td>${esc(user.last_login_at || "jamais")}</td>
+                <td class="row-actions">
+                  <a class="link-button" href="/admin/utilisateurs?edit=${user.id}#user-form">Modifier</a>
+                  ${user.id !== ctx.user.id
+                    ? `<form method="post" action="/admin/utilisateurs/${user.id}/statut">
+                         <input type="hidden" name="_csrf" value="${esc(ctx.csrfToken)}">
+                         <input type="hidden" name="status" value="${user.status === "suspendu" ? "actif" : "suspendu"}">
+                         <button class="link-button ${user.status === "suspendu" ? "" : "danger"}" type="submit">${user.status === "suspendu" ? "Réactiver" : "Suspendre"}</button>
+                       </form>`
+                    : '<em class="tag-muted">vous</em>'}
+                </td>
+              </tr>`
+            )
+            .join("")}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="bo-panel" id="user-form">
+      <div class="admin-panel-head">
+        <h2>${editing ? `Modifier ${esc(editing.email)}` : "Créer un compte"}</h2>
+        ${editing ? '<a class="btn secondary small" href="/admin/utilisateurs">Annuler</a>' : ""}
+      </div>
+      <form method="post" action="${editing ? `/admin/utilisateurs/${editing.id}` : "/admin/utilisateurs"}" class="admin-form">
+        <input type="hidden" name="_csrf" value="${esc(ctx.csrfToken)}">
+        <div class="form-grid">
+          <label>E-mail<input name="email" type="email" required value="${esc(editing?.email || "")}" ${editing ? "readonly" : ""}></label>
+          <label>Rôle
+            <select name="role">
+              ${["client", "employe", "direction"]
+                .map((value) => `<option value="${value}" ${editing?.role === value ? "selected" : ""}>${value}</option>`)
+                .join("")}
+            </select>
+          </label>
+          <label>Prénom<input name="firstName" value="${esc(editing?.first_name || "")}"></label>
+          <label>Nom<input name="lastName" value="${esc(editing?.last_name || "")}"></label>
+          <label class="full">Cabinet / structure<input name="company" value="${esc(editing?.company || "")}"></label>
+          <label>Téléphone<input name="phone" value="${esc(editing?.phone || "")}"></label>
+          <label>RPPS / ADELI<input name="rpps" value="${esc(editing?.rpps || "")}"></label>
+          <label>SIRET<input name="siret" value="${esc(editing?.siret || "")}"></label>
+          <label>Conditions de règlement
+            <select name="paymentTerms">
+              ${["immediat", "30j"].map((value) => `<option value="${value}" ${editing?.payment_terms === value ? "selected" : ""}>${value}</option>`).join("")}
+            </select>
+          </label>
+          <label>Remise (%)<input name="discountRate" type="number" min="0" max="60" value="${Math.round((Number(editing?.discount_rate) || 0) * 100)}"></label>
+          <label class="full">${editing ? "Nouveau mot de passe (laisser vide pour ne pas changer)" : "Mot de passe"}
+            <input name="password" type="password" ${editing ? "" : "required"} autocomplete="new-password">
+          </label>
+        </div>
+        <button class="btn primary" type="submit">${editing ? "Enregistrer" : "Créer le compte"}</button>
+      </form>
+    </section>`;
+
+  return backofficeLayout(ctx, { title: "Utilisateurs", body, active: "users" });
+}
+
+function settingsPage(ctx, { settings, gdprRequests, flash }) {
+  const body = `
+    ${pageHead("Réglages", "Paramètres boutique, livraison et affichage")}
+    ${flashBlock(flash)}
+    <section class="bo-panel">
+      <form method="post" action="/admin/reglages" class="admin-form">
+        <input type="hidden" name="_csrf" value="${esc(ctx.csrfToken)}">
+        <div class="form-grid">
+          <label>Nom de la boutique<input name="shop_name" value="${esc(settings.shop_name)}"></label>
+          <label>Accroche<input name="shop_tagline" value="${esc(settings.shop_tagline)}"></label>
+          <label>E-mail de contact<input name="contact_email" type="email" value="${esc(settings.contact_email)}"></label>
+          <label>Téléphone<input name="contact_phone" value="${esc(settings.contact_phone)}"></label>
+          <label>Frais de port standard (€ HT)<input name="shipping_standard" value="${(Number(settings.shipping_standard_cents) / 100).toFixed(2)}"></label>
+          <label>Franco de port à partir de (€ HT)<input name="free_shipping_threshold" value="${(Number(settings.free_shipping_threshold_cents) / 100).toFixed(2)}"></label>
+          <label>Préfixe commandes<input name="order_prefix" value="${esc(settings.order_prefix)}"></label>
+          <label>Préfixe factures<input name="invoice_prefix" value="${esc(settings.invoice_prefix)}"></label>
+          <label class="full">Bandeau d'information (vide = masqué)<input name="banner_message" value="${esc(settings.banner_message)}"></label>
+        </div>
+        <label class="consent-line">
+          <input type="checkbox" name="public_prices" value="1" ${settings.public_prices === "1" ? "checked" : ""}>
+          <span>Afficher les prix aux visiteurs non connectés</span>
+        </label>
+        <label class="consent-line">
+          <input type="checkbox" name="auto_validate_accounts" value="1" ${settings.auto_validate_accounts === "1" ? "checked" : ""}>
+          <span>Valider automatiquement les nouveaux comptes cabinet (sinon vérification manuelle du RPPS)</span>
+        </label>
+        <label class="consent-line">
+          <input type="checkbox" name="maintenance" value="1" ${settings.maintenance === "1" ? "checked" : ""}>
+          <span>Mode maintenance (site public fermé, back-office accessible)</span>
+        </label>
+        <button class="btn primary" type="submit">Enregistrer les réglages</button>
+      </form>
+    </section>
+
+    <section class="bo-panel">
+      <div class="admin-panel-head"><h2>Demandes RGPD</h2></div>
+      ${gdprRequests.length
+        ? `<table class="admin-table">
+             <thead><tr><th>Date</th><th>Compte</th><th>Type</th><th>Statut</th><th></th></tr></thead>
+             <tbody>${gdprRequests
+               .map(
+                 (request) => `<tr>
+                   <td>${esc(request.created_at)}</td>
+                   <td>${esc(request.email)}</td>
+                   <td>${esc(request.kind)}</td>
+                   <td><span class="status-pill ${request.status === "traite" ? "ok" : "low"}">${esc(request.status)}</span></td>
+                   <td>${request.status === "nouveau"
+                     ? `<form method="post" action="/admin/rgpd/${request.id}/traiter">
+                          <input type="hidden" name="_csrf" value="${esc(ctx.csrfToken)}">
+                          <button class="link-button" type="submit">Marquer traitée</button>
+                        </form>`
+                     : ""}</td>
+                 </tr>`
+               )
+               .join("")}</tbody>
+           </table>`
+        : '<div class="staff-empty">Aucune demande en cours.</div>'}
+    </section>`;
+
+  return backofficeLayout(ctx, { title: "Réglages", body, active: "settings" });
+}
+
+function auditLog(ctx, { entries }) {
+  const body = `
+    ${pageHead("Journal", "Traçabilité des actions sensibles du back-office")}
+    <section class="bo-panel">
+      <table class="admin-table">
+        <thead><tr><th>Date</th><th>Auteur</th><th>Action</th><th>Cible</th><th>Détail</th><th>IP</th></tr></thead>
+        <tbody>
+          ${entries
+            .map(
+              (entry) => `<tr>
+                <td>${esc(entry.created_at)}</td>
+                <td>${esc(entry.actor)}</td>
+                <td><code>${esc(entry.action)}</code></td>
+                <td>${esc(entry.target)}</td>
+                <td>${esc(entry.detail)}</td>
+                <td><small>${esc(entry.ip)}</small></td>
+              </tr>`
+            )
+            .join("")}
+        </tbody>
+      </table>
+    </section>`;
+
+  return backofficeLayout(ctx, { title: "Journal", body, active: "audit" });
+}
+
+function safeJson(value) {
+  try {
+    return JSON.parse(value || "{}");
+  } catch {
+    return {};
+  }
+}
+
+module.exports = {
+  dashboard,
+  orderList,
+  orderDetail,
+  messages,
+  stock,
+  clients,
+  adminDashboard,
+  productList,
+  userList,
+  settingsPage,
+  auditLog
+};

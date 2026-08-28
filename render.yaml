@@ -1,0 +1,30 @@
+# Blueprint Render — https://render.com/docs/blueprint-spec
+#
+# Utilisation : sur render.com, « New + » → « Blueprint » → sélectionner ce
+# dépôt. Render lit ce fichier automatiquement, crée le service et génère les
+# secrets marqués `generateValue: true` (aucune valeur à saisir à la main).
+#
+# Le nom ci-dessous détermine l'adresse : https://dental-pacific.onrender.com
+# (ou https://dental-pacific-XXXX.onrender.com si le nom est déjà pris).
+
+services:
+  - type: web
+    name: dental-pacific
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /sante
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SECURE_COOKIES
+        value: "true"
+      - key: PAYMENT_PROVIDER
+        value: simulation
+      - key: BOOTSTRAP_ADMIN_EMAIL
+        value: direction@dental-pacific.fr
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: BOOTSTRAP_ADMIN_PASSWORD
+        generateValue: true
