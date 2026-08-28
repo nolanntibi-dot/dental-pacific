@@ -2,6 +2,15 @@
 
 const config = require("../config");
 
+/**
+ * Suffixe une URL d'asset local avec le jeton de version du process
+ * (`config.assetVersion`) : le navigateur voit une URL différente à chaque
+ * déploiement et ne sert jamais une version périmée depuis son cache.
+ */
+function v(assetPath) {
+  return `${assetPath}?v=${config.assetVersion}`;
+}
+
 /** Échappement HTML — utilisé sur toute valeur dynamique injectée dans le DOM. */
 function esc(value) {
   return String(value === undefined || value === null ? "" : value).replace(
@@ -174,12 +183,12 @@ function layout(ctx, { title, description = "", body, bodyClass = "", scripts = 
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:type" content="website">
 ${canonical ? `<link rel="canonical" href="${esc(canonical)}">` : ""}
-<link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="${v("/assets/img/favicon.svg")}" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="/assets/css/fonts.css">
-<link rel="stylesheet" href="/assets/css/base.css">
-<link rel="stylesheet" href="/assets/css/app.css">
+<link rel="stylesheet" href="${v("/assets/css/fonts.css")}">
+<link rel="stylesheet" href="${v("/assets/css/base.css")}">
+<link rel="stylesheet" href="${v("/assets/css/app.css")}">
 </head>
 <body class="${esc(bodyClass)}" data-csrf="${esc(ctx.csrfToken || "")}">
 <noscript><div class="noscript-banner">Certaines fonctions (panier instantané, filtres) nécessitent JavaScript. La navigation et la commande restent possibles sans.</div></noscript>
@@ -189,8 +198,8 @@ ${body}
 ${footer(ctx)}
 ${cookieBanner()}
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="/assets/js/app.js"></script>
-${scripts.map((src) => `<script src="${esc(src)}"></script>`).join("\n")}
+<script src="${v("/assets/js/app.js")}"></script>
+${scripts.map((src) => `<script src="${esc(v(src))}"></script>`).join("\n")}
 </body>
 </html>`;
 }
@@ -223,12 +232,12 @@ function backofficeLayout(ctx, { title, body, active = "", scripts = [] }) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)} · Back-office Dental Pacific</title>
 <meta name="robots" content="noindex,nofollow">
-<link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="${v("/assets/img/favicon.svg")}" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="/assets/css/fonts.css">
-<link rel="stylesheet" href="/assets/css/base.css">
-<link rel="stylesheet" href="/assets/css/app.css">
+<link rel="stylesheet" href="${v("/assets/css/fonts.css")}">
+<link rel="stylesheet" href="${v("/assets/css/base.css")}">
+<link rel="stylesheet" href="${v("/assets/css/app.css")}">
 </head>
 <body class="bo" data-csrf="${esc(ctx.csrfToken || "")}">
 <div class="bo-shell">
@@ -252,8 +261,8 @@ function backofficeLayout(ctx, { title, body, active = "", scripts = [] }) {
   </main>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="/assets/js/backoffice.js"></script>
-${scripts.map((src) => `<script src="${esc(src)}"></script>`).join("\n")}
+<script src="${v("/assets/js/backoffice.js")}"></script>
+${scripts.map((src) => `<script src="${esc(v(src))}"></script>`).join("\n")}
 </body>
 </html>`;
 }

@@ -47,10 +47,18 @@ function resolveSessionSecret() {
   return generated;
 }
 
+// Les assets statiques sont mis en cache longuement par le navigateur
+// (voir server.js). Ce jeton, propre à chaque démarrage du serveur, est
+// ajouté en suffixe de leurs URL : à chaque déploiement le lien change,
+// ce qui force le navigateur à retélécharger plutôt que de servir une
+// version périmée depuis son cache.
+const assetVersion = crypto.randomBytes(4).toString("hex");
+
 module.exports = {
   ROOT,
   env,
   isProd,
+  assetVersion,
   port: Number(process.env.PORT || 3000),
   sessionSecret: resolveSessionSecret(),
   secureCookies: String(process.env.SECURE_COOKIES || "").toLowerCase() === "true" || isProd,
