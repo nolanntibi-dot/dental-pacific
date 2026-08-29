@@ -3,6 +3,7 @@
 const crypto = require("crypto");
 const { all, get, run, tx, getSetting } = require("../db");
 const money = require("./money");
+const payments = require("./payments");
 const { ValidationError } = require("./validate");
 
 // ---------------------------------------------------------------------------
@@ -257,7 +258,7 @@ function createOrderFromCart({ cart, user, customer, shipping, billing, paymentM
     );
 
     const reference = nextOrderReference();
-    const payStatus = paymentMethod === "30j" ? "a_30j" : "en_attente";
+    const payStatus = payments.initialPaymentStatus(paymentMethod);
 
     run(
       `INSERT INTO orders

@@ -11,6 +11,7 @@ const shop = require("../lib/shop");
 const auth = require("../lib/auth");
 const audit = require("../lib/audit");
 const validate = require("../lib/validate");
+const payments = require("../lib/payments");
 const views = require("../views/admin");
 const { requireRole, csrfAfterUpload } = require("../middleware/guards");
 
@@ -69,7 +70,7 @@ router.get("/admin", (req, res) => {
   ).total;
   const unpaid = get(
     `SELECT COALESCE(SUM(o.total_cents), 0) AS total FROM orders o
-      WHERE o.payment_status IN ('en_attente','a_30j') AND o.status != 'annulee'`
+      WHERE o.payment_status IN ('en_attente','a_terme') AND o.status != 'annulee'`
   ).total;
   const lowStock = shop.lowStockVariants();
 
@@ -470,7 +471,7 @@ router.post("/admin/utilisateurs/:id", (req, res) => {
       role,
       status,
       Math.min(Math.max(validate.int(req.body.discount || 0, { min: 0, max: 60, label: "La remise" }), 0), 60) / 100,
-      validate.oneOf(req.body.payment_terms, ["immediat", "30j"], "Le règlement"),
+      validate.oneOf(req.body.payment_terms, payments.PAYMENT_TERMS_VALUES, "Le règlement"),
       validate.siret(req.body.siret),
       validate.rpps(req.body.rpps),
       id

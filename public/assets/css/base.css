@@ -2647,8 +2647,8 @@ button {
 
 .product-page-image {
   width: min(760px, 100%);
-  max-height: 520px;
-  object-fit: contain;
+  height: 520px;
+  overflow: hidden;
 }
 
 .product-info {
@@ -3366,7 +3366,7 @@ button {
   }
 
   .product-page-image {
-    max-height: 300px;
+    height: 300px;
   }
 
   .product-info h1 {

@@ -2,6 +2,7 @@
 
 const { esc, layout, ICONS, structuredData } = require("./layout");
 const { euros } = require("../lib/money");
+const payments = require("../lib/payments");
 
 function priceCell(ctx, cents) {
   const publicPrices = ctx.settings.public_prices === "1";
@@ -150,7 +151,6 @@ function productCard(ctx, product) {
     <a class="product-card-img" href="/produit/${esc(product.slug)}" tabindex="-1" aria-hidden="true">
       <img src="${esc(product.image)}" alt="${esc(product.name)}" loading="lazy" style="mix-blend-mode:multiply">
       <span class="ref-chip">${esc(product.ref)}</span>
-      ${product.drawing ? `<img class="drawing-thumb" src="${esc(product.drawing)}" alt="" loading="lazy">` : ""}
     </a>
     <div class="product-card-body">
       <strong><a href="/produit/${esc(product.slug)}">${esc(product.name)}</a></strong>
@@ -525,18 +525,18 @@ function checkoutPage(ctx, { summary, prefill, error, simulationMode }) {
           <section>
             <h2 style="font-family:var(--serif);font-weight:500;font-size:24px">Paiement</h2>
             <fieldset class="pay-options" style="margin-top:16px">
-              <label class="pay-option">
-                <input type="radio" name="payment_method" value="carte" checked>
-                <span><strong>Carte bancaire</strong><span>Paiement immédiat, encaissement à l'expédition.</span></span>
-              </label>
-              <label class="pay-option">
-                <input type="radio" name="payment_method" value="virement">
-                <span><strong>Virement bancaire</strong><span>Coordonnées bancaires envoyées avec la confirmation.</span></span>
-              </label>
-              ${ctx.user && ctx.user.payment_terms === "30j"
+              ${["carte", "virement", "cheque"]
+                .map(
+                  (method, index) => `<label class="pay-option">
+                <input type="radio" name="payment_method" value="${method}" ${index === 0 ? "checked" : ""}>
+                <span><strong>${esc(payments.PAYMENT_METHODS[method].label)}</strong><span>${esc(payments.PAYMENT_METHODS[method].description)}</span></span>
+              </label>`
+                )
+                .join("")}
+              ${ctx.user && ctx.user.payment_terms && ctx.user.payment_terms !== "immediat"
                 ? `<label class="pay-option">
-                     <input type="radio" name="payment_method" value="30j">
-                     <span><strong>Virement à 30 jours</strong><span>Autorisé sur votre compte cabinet.</span></span>
+                     <input type="radio" name="payment_method" value="${ctx.user.payment_terms}">
+                     <span><strong>${esc(payments.PAYMENT_METHODS[ctx.user.payment_terms].label)}</strong><span>Autorisé sur votre compte cabinet.</span></span>
                    </label>`
                 : ""}
             </fieldset>

@@ -3,6 +3,7 @@
 const path = require("path");
 const { get, run } = require("../db");
 const shop = require("./shop");
+const payments = require("./payments");
 const { buildInvoice, INVOICE_DIR } = require("./pdf");
 
 /**
@@ -14,7 +15,7 @@ async function issueInvoice(order, { customer = null } = {}) {
   if (existing) return existing;
 
   const number = shop.nextInvoiceNumber();
-  const dueDays = order.payment_method === "30j" ? 30 : 0;
+  const dueDays = payments.dueDaysForMethod(order.payment_method);
 
   run(
     `INSERT INTO invoices (number, order_id, kind, total_cents, due_at, paid_at)

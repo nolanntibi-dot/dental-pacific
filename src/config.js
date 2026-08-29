@@ -63,7 +63,9 @@ module.exports = {
   sessionSecret: resolveSessionSecret(),
   secureCookies: String(process.env.SECURE_COOKIES || "").toLowerCase() === "true" || isProd,
   sessionTtlMs: 1000 * 60 * 60 * 12,
-  dbFile: path.join(ROOT, "data", "dental-pacific.db"),
+  // En test, une base dédiée évite que `npm run check` ne mute — et ne finisse
+  // par invalider — les données de démonstration de l'environnement de dev.
+  dbFile: path.join(ROOT, "data", env === "test" ? "dental-pacific.test.db" : "dental-pacific.db"),
   mailDir: path.join(ROOT, "data", "mail"),
   uploadDir: path.join(ROOT, "public", "uploads"),
   bootstrapAdmin: {

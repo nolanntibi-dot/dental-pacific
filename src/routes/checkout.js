@@ -5,6 +5,7 @@ const express = require("express");
 const config = require("../config");
 const { get, run } = require("../db");
 const shop = require("../lib/shop");
+const payments = require("../lib/payments");
 const validate = require("../lib/validate");
 const audit = require("../lib/audit");
 const mailer = require("../lib/mailer");
@@ -107,6 +108,11 @@ router.post("/commande", orderLimiter, async (req, res) => {
     if (req.user && req.user.status === "suspendu") {
       throw new validate.ValidationError("Compte suspendu : commande impossible. Contactez Dental Pacific.");
     }
+    if (req.user && req.user.status === "en_attente") {
+      throw new validate.ValidationError(
+        "Votre compte professionnel est en cours de validation par notre équipe : la commande sera possible dès qu'il sera validé."
+      );
+    }
 
     const customer = {
       name: `${validate.required(req.body.first_name, "Le prénom")} ${validate.required(req.body.last_name, "Le nom")}`,
@@ -136,8 +142,10 @@ router.post("/commande", orderLimiter, async (req, res) => {
           country: shipping.country
         };
 
-    const allowed = ["carte", "virement"];
-    if (req.user && req.user.payment_terms === "30j") allowed.push("30j");
+    const allowed = ["carte", "virement", "cheque"];
+    if (req.user && req.user.payment_terms && req.user.payment_terms !== "immediat") {
+      allowed.push(req.user.payment_terms);
+    }
     const paymentMethod = validate.oneOf(req.body.payment_method, allowed, "Le mode de paiement");
 
     const order = shop.createOrderFromCart({
@@ -163,8 +171,10 @@ router.post("/commande", orderLimiter, async (req, res) => {
       }
     } else if (paymentMethod === "virement") {
       shop.addOrderEvent(order.id, "En attente de virement", "Coordonnées bancaires transmises", req.user?.id || null);
+    } else if (paymentMethod === "cheque") {
+      shop.addOrderEvent(order.id, "En attente de règlement par chèque", "Chèque à adresser à réception de la facture", req.user?.id || null);
     } else {
-      shop.addOrderEvent(order.id, "Règlement à 30 jours accordé", "", req.user?.id || null);
+      shop.addOrderEvent(order.id, `Règlement à ${payments.paymentTermsLabel(paymentMethod)} accordé`, "", req.user?.id || null);
     }
 
     // Mémorise l'adresse de livraison sur le compte
@@ -208,9 +218,10 @@ router.post("/commande", orderLimiter, async (req, res) => {
         `Total TTC : ${euros(fresh.total_cents)}`,
         `Facture : ${invoice.number}`,
         "",
-        paymentMethod === "virement"
-          ? "Merci d'effectuer le virement à réception de la facture ; la commande est préparée dès encaissement."
-          : "Votre commande est en cours de préparation. Vous recevrez le numéro de suivi à l'expédition.",
+        {
+          virement: "Merci d'effectuer le virement à réception de la facture ; la commande est préparée dès encaissement.",
+          cheque: `Merci de nous adresser votre chèque à l'ordre de Dental Pacific SAS, ${config.company.address}, ${config.company.postalCode} ${config.company.city} ; la commande est préparée dès réception.`
+        }[paymentMethod] || "Votre commande est en cours de préparation. Vous recevrez le numéro de suivi à l'expédition.",
         "",
         "L'équipe Dental Pacific"
       ].join("\n")

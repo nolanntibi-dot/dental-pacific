@@ -5,6 +5,7 @@ const path = require("path");
 const PDFDocument = require("pdfkit");
 const config = require("../config");
 const { euros } = require("./money");
+const { paymentMethodLabel } = require("./payments");
 
 const NAVY = "#0c1e42";
 const SLATE = "#64645c";
@@ -136,11 +137,7 @@ function buildInvoice({ invoice, order, items, customer }) {
 
   // --- mentions légales ----------------------------------------------------
   doc.font("Helvetica").fontSize(8).fillColor(SLATE);
-  const paymentLabel = {
-    carte: "Carte bancaire",
-    virement: "Virement bancaire",
-    "30j": "Virement à 30 jours"
-  }[order.payment_method] || order.payment_method;
+  const paymentLabel = paymentMethodLabel(order.payment_method);
 
   doc.text(`Règlement : ${paymentLabel}. Statut : ${order.payment_status}.`, 48, y, { width: pageWidth });
   doc.moveDown(0.4);

@@ -87,7 +87,7 @@ function cgv(ctx) {
     {
       title: "4. Paiement",
       paragraphs: [
-        "Les moyens de paiement acceptés sont la carte bancaire et le virement. Un règlement à 30 jours peut être accordé aux comptes validés par Dental Pacific.",
+        "Les moyens de paiement acceptés sont la carte bancaire, le virement bancaire et le chèque à l'ordre de Dental Pacific SAS. Un règlement à échéance (10 ou 30 jours) peut être accordé aux comptes validés par Dental Pacific, sur la base des conditions convenues avec chaque cabinet.",
         "Aucune donnée bancaire n'est stockée sur les serveurs du site : les paiements par carte sont traités par un prestataire de paiement agréé.",
         "En cas de retard de paiement, des pénalités au taux de trois fois le taux d'intérêt légal sont exigibles, ainsi qu'une indemnité forfaitaire de recouvrement de 40 € (articles L441-10 et D441-5 du code de commerce)."
       ]

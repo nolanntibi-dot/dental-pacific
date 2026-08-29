@@ -2,6 +2,7 @@
 
 const { esc, backofficeLayout, passwordToggle, pagination } = require("./layout");
 const { euros } = require("../lib/money");
+const payments = require("../lib/payments");
 const { flash } = require("./public");
 const { head } = require("./staff");
 
@@ -299,7 +300,7 @@ function users(ctx, { users, editing, message, error }) {
                     <td><span class="badge ${u.role === "direction" ? "info" : ""}">${esc(u.role)}</span></td>
                     <td><span class="badge ${u.status === "actif" ? "ok" : u.status === "suspendu" ? "out" : "low"}">${esc(u.status)}</span></td>
                     <td class="right">${Math.round((u.discount_rate || 0) * 100)} %</td>
-                    <td class="small">${esc(u.payment_terms === "30j" ? "30 jours" : "Comptant")}</td>
+                    <td class="small">${esc(payments.paymentTermsLabel(u.payment_terms))}</td>
                     <td class="actions"><a class="mini-btn" href="/admin/utilisateurs?edit=${u.id}">Éditer</a></td>
                   </tr>`
                 )
@@ -337,8 +338,9 @@ function users(ctx, { users, editing, message, error }) {
                     <label class="field">Remise (%)<input type="number" name="discount" min="0" max="60" value="${Math.round((editing.discount_rate || 0) * 100)}"></label>
                     <label class="field">Règlement
                       <select name="payment_terms">
-                        <option value="immediat" ${editing.payment_terms === "immediat" ? "selected" : ""}>Comptant</option>
-                        <option value="30j" ${editing.payment_terms === "30j" ? "selected" : ""}>30 jours</option>
+                        ${payments.PAYMENT_TERMS
+                          .map((t) => `<option value="${t.value}" ${editing.payment_terms === t.value ? "selected" : ""}>${esc(t.label)}</option>`)
+                          .join("")}
                       </select>
                     </label>
                     <label class="field">SIRET<input name="siret" value="${esc(editing.siret)}"></label>

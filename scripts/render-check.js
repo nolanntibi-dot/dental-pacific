@@ -9,8 +9,18 @@
  */
 
 const path = require("path");
+const { execFileSync } = require("child_process");
 
 process.env.NODE_ENV = process.env.NODE_ENV || "test";
+
+// Base de test dédiée (voir config.js) : réamorcée avant chaque run, comme
+// smoke-test.js, pour ne jamais dépendre — ni interférer — avec la base dev.
+execFileSync(
+  process.execPath,
+  [path.join(__dirname, "..", "src", "db", "seed.js"), "--reset", "--demo"],
+  { env: process.env, stdio: "inherit" }
+);
+
 const app = require(path.join(__dirname, "..", "src", "server.js"));
 const { get } = require(path.join(__dirname, "..", "src", "db"));
 

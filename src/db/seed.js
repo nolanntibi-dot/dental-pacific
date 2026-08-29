@@ -323,8 +323,9 @@ function seedDemoActivity(accounts) {
   const scenarios = [
     { skus: ["OP11-STD", "OP37-STD", "OP04-STD"], status: "livree", payment: "payee", method: "carte", daysAgo: 41 },
     { skus: ["OP50-STD", "OP60-STD"], status: "expediee", payment: "payee", method: "carte", daysAgo: 12 },
-    { skus: ["OP14-STD", "OP14-CARBURE"], status: "en_preparation", payment: "a_30j", method: "30j", daysAgo: 3 },
-    { skus: ["OP103-STD", "OP19-STD"], status: "en_attente", payment: "en_attente", method: "virement", daysAgo: 1 }
+    { skus: ["OP14-STD", "OP14-CARBURE"], status: "en_preparation", payment: "a_terme", method: "30j", daysAgo: 3 },
+    { skus: ["OP103-STD", "OP19-STD"], status: "en_attente", payment: "en_attente", method: "virement", daysAgo: 1 },
+    { skus: ["OP28B-STD"], status: "en_attente", payment: "en_attente", method: "cheque", daysAgo: 0 }
   ];
 
   for (const scenario of scenarios) {

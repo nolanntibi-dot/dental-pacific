@@ -10,9 +10,20 @@
 
 const assert = require("assert");
 const path = require("path");
+const { execFileSync } = require("child_process");
 
 process.env.NODE_ENV = process.env.NODE_ENV || "test";
 process.env.PORT = process.env.PORT || "3999";
+
+// Base dédiée à l'environnement test (voir config.js) : on la vide et on la
+// réamorce à l'identique avant chaque run pour que les scénarios ci-dessous
+// (ex. OP 104 en rupture) restent vrais quel que soit le nombre de runs
+// précédents — sans jamais toucher à la base de démonstration du dev.
+execFileSync(
+  process.execPath,
+  [path.join(__dirname, "..", "src", "db", "seed.js"), "--reset", "--demo"],
+  { env: process.env, stdio: "inherit" }
+);
 
 const app = require(path.join(__dirname, "..", "src", "server.js"));
 const { get, all, run } = require(path.join(__dirname, "..", "src", "db"));

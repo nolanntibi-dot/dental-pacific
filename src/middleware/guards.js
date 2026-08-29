@@ -64,13 +64,4 @@ function requireRole(...roles) {
   };
 }
 
-/** Un client suspendu ou non validé ne peut pas commander. */
-function requireOrderingRights(req, res, next) {
-  if (!req.user) return next();
-  if (req.user.status === "suspendu") {
-    return res.status(403).send("Compte suspendu — contactez Dental Pacific.");
-  }
-  return next();
-}
-
-module.exports = { csrfGuard, csrfAfterUpload, requireAuth, requireRole, requireOrderingRights };
+module.exports = { csrfGuard, csrfAfterUpload, requireAuth, requireRole };

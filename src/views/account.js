@@ -2,6 +2,7 @@
 
 const { esc, layout, passwordToggle } = require("./layout");
 const { euros } = require("../lib/money");
+const payments = require("../lib/payments");
 const { flash } = require("./public");
 
 const ORDER_LABELS = {
@@ -19,7 +20,7 @@ const PAYMENT_LABELS = {
   payee: "Réglée",
   echouee: "Échouée",
   remboursee: "Remboursée",
-  a_30j: "À 30 jours"
+  a_terme: "À terme"
 };
 
 function statusBadge(status) {
@@ -190,7 +191,7 @@ function accountHome(ctx, { orders, unread, lowStockFavourites, message }) {
     <div class="bo-cards">
       <div class="bo-card"><span>Commandes</span><strong>${orders.length}</strong><em>${pending} en cours</em></div>
       <div class="bo-card"><span>Messages non lus</span><strong>${unread}</strong><em>réponses de l'équipe</em></div>
-      <div class="bo-card"><span>Conditions</span><strong style="font-size:22px">${ctx.user.payment_terms === "30j" ? "30 jours" : "Comptant"}</strong><em>règlement</em></div>
+      <div class="bo-card"><span>Conditions</span><strong style="font-size:22px">${esc(payments.paymentTermsLabel(ctx.user.payment_terms))}</strong><em>règlement</em></div>
       <div class="bo-card"><span>Remise cabinet</span><strong style="font-size:22px">${Math.round((ctx.user.discount_rate || 0) * 100)} %</strong><em>sur le catalogue</em></div>
     </div>
 

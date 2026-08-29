@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS users (
   profession        TEXT    NOT NULL DEFAULT '',
   pro_verified_at   TEXT,
   pro_verified_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
-  payment_terms     TEXT    NOT NULL DEFAULT 'immediat' CHECK (payment_terms IN ('immediat','30j')),
+  payment_terms     TEXT    NOT NULL DEFAULT 'immediat' CHECK (payment_terms IN ('immediat','10j','30j')),
   discount_rate     REAL    NOT NULL DEFAULT 0,
   failed_logins     INTEGER NOT NULL DEFAULT 0,
   locked_until      TEXT,
@@ -130,7 +130,7 @@ CREATE TABLE IF NOT EXISTS orders (
   status           TEXT NOT NULL DEFAULT 'en_attente'
                    CHECK (status IN ('en_attente','payee','en_preparation','expediee','livree','annulee','remboursee')),
   payment_status   TEXT NOT NULL DEFAULT 'en_attente'
-                   CHECK (payment_status IN ('en_attente','payee','echouee','remboursee','a_30j')),
+                   CHECK (payment_status IN ('en_attente','payee','echouee','remboursee','a_terme')),
   payment_method   TEXT NOT NULL DEFAULT 'carte',
   payment_ref      TEXT NOT NULL DEFAULT '',
   subtotal_cents   INTEGER NOT NULL DEFAULT 0,
