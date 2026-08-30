@@ -10,7 +10,7 @@ const validate = require("../lib/validate");
 const payments = require("../lib/payments");
 const views = require("../views/staff");
 const { euros } = require("../lib/money");
-const { issueInvoice, invoicePath, markInvoicePaid } = require("../lib/invoices");
+const { issueInvoice, issueCreditNote, invoicePath, markInvoicePaid } = require("../lib/invoices");
 const { buildPackingSlip } = require("../lib/pdf");
 const { sendCsv } = require("../lib/csv");
 const { requireRole } = require("../middleware/guards");
@@ -168,14 +168,14 @@ router.get("/equipe/commandes/:reference", loadOrder, (req, res) => {
       order: req.order,
       items: shop.orderItems(req.order.id),
       events: shop.orderEvents(req.order.id),
-      invoice: get("SELECT * FROM invoices WHERE order_id = ? ORDER BY id DESC LIMIT 1", req.order.id),
+      invoices: all("SELECT * FROM invoices WHERE order_id = ? ORDER BY id", req.order.id),
       message: validate.str(req.query.ok, { max: 200 }),
       error: validate.str(req.query.err, { max: 200 })
     })
   );
 });
 
-router.post("/equipe/commandes/:reference/statut", loadOrder, (req, res) => {
+router.post("/equipe/commandes/:reference/statut", loadOrder, async (req, res) => {
   const order = req.order;
   try {
     const status = validate.oneOf(req.body.status, Object.keys(ORDER_LABELS), "Le statut");
@@ -198,6 +198,19 @@ router.post("/equipe/commandes/:reference/statut", loadOrder, (req, res) => {
       if (invoice) markInvoicePaid(invoice.id);
     }
 
+    // Une commande annulée ou remboursée qui a déjà été facturée doit être
+    // corrigée par un avoir : la facture d'origine, pièce comptable, ne se
+    // modifie ni ne se supprime jamais.
+    let credit = null;
+    const becameCancelled = status === "annulee" && order.status !== "annulee";
+    const becameRefunded = paymentStatus === "remboursee" && order.payment_status !== "remboursee";
+    if (becameCancelled || becameRefunded) {
+      credit = await issueCreditNote(order, {
+        reason: becameCancelled ? "Annulation par l'équipe" : "Remboursement",
+        authorId: req.user.id
+      });
+    }
+
     if (status !== order.status) {
       shop.addOrderEvent(order.id, `Statut : ${ORDER_LABELS[status]}`, "", req.user.id);
     }
@@ -205,7 +218,10 @@ router.post("/equipe/commandes/:reference/statut", loadOrder, (req, res) => {
       shop.addOrderEvent(order.id, `Paiement : ${PAYMENT_LABELS[paymentStatus]}`, "", req.user.id);
     }
 
-    audit.log(req, "commande_statut", { target: order.reference, detail: `${status} / ${paymentStatus}` });
+    audit.log(req, "commande_statut", {
+      target: order.reference,
+      detail: `${status} / ${paymentStatus}${credit ? ` — avoir ${credit.number}` : ""}`
+    });
     res.redirect(`/equipe/commandes/${order.reference}?ok=${encodeURIComponent("Commande mise à jour.")}`);
   } catch (error) {
     res.redirect(`/equipe/commandes/${order.reference}?err=${encodeURIComponent(error.message)}`);

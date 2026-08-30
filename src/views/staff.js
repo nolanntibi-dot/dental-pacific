@@ -159,7 +159,7 @@ function orders(ctx, { orders, filter, query, page = 1, pageSize = 50, total = o
   return backofficeLayout(ctx, { title: "Commandes", body, active: "orders" });
 }
 
-function orderDetail(ctx, { order, items, events, invoice, message, error }) {
+function orderDetail(ctx, { order, items, events, invoices, message, error }) {
   const shipping = safeJson(order.shipping_json);
   const csrf = `<input type="hidden" name="_csrf" value="${esc(ctx.csrfToken)}">`;
 
@@ -254,8 +254,12 @@ function orderDetail(ctx, { order, items, events, invoice, message, error }) {
 
             <a class="btn secondary full-btn" style="text-align:center;display:block" href="/equipe/commandes/${esc(order.reference)}/bon-livraison.pdf" target="_blank" rel="noopener">Bon de livraison (PDF)</a>
 
-            ${invoice
-              ? `<a class="btn secondary full-btn" style="text-align:center;display:block;margin-top:10px" href="/equipe/factures/${esc(invoice.number)}.pdf">Facture ${esc(invoice.number)}</a>`
+            ${invoices.length
+              ? invoices
+                  .map(
+                    (inv) => `<a class="btn secondary full-btn" style="text-align:center;display:block;margin-top:10px" href="/equipe/factures/${esc(inv.number)}.pdf">${inv.kind === "avoir" ? "Avoir" : "Facture"} ${esc(inv.number)}</a>`
+                  )
+                  .join("")
               : `<form method="post" action="/equipe/commandes/${esc(order.reference)}/facture" style="margin-top:10px">${csrf}
                    <button class="btn secondary" type="submit">Générer la facture</button>
                  </form>`}

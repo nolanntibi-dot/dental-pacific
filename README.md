@@ -155,7 +155,7 @@ casse la CI avant d'atteindre la production.
 
 - **RGPD** : bandeau cookies avec refus par défaut de la mesure d'audience, registre des consentements en base, politique de confidentialité détaillée (finalités, bases légales, durées), export des données au format JSON, demande de suppression tracée, rappel de la conservation légale des factures (10 ans).
 - **Dispositifs médicaux** : classe DM, marquage CE, fabricant, UDI, stérilisation et notice par produit ; page dédiée rappelant les obligations du distributeur et la matériovigilance.
-- **Facturation** : numérotation séquentielle par année, mentions légales obligatoires (pénalités de retard, indemnité de 40 €, TVA intracommunautaire).
+- **Facturation** : numérotation séquentielle par année sans trou ni doublon (basée sur le dernier numéro attribué, pas un comptage), mentions légales obligatoires (pénalités de retard, indemnité de 40 €, TVA intracommunautaire, capital social). Toute commande annulée ou remboursée après émission de sa facture déclenche automatiquement un **avoir** — série `AV-AAAA-NNNNN` distincte, montant négatif, référence explicite à la facture qu'il annule — sans jamais modifier ni supprimer la facture d'origine, pièce comptable immuable. Les deux documents restent téléchargeables séparément (`/compte/factures`, `/equipe/commandes/:référence`).
 
 ## Points à traiter avant mise en ligne
 
@@ -165,7 +165,7 @@ signalés explicitement dans l'interface plutôt que masqués :
 1. **Paiement réel.** Le mode `simulation` enregistre et facture la commande sans aucun flux bancaire. Le branchement Stripe est prévu dans `src/lib/shop.js` (`processPayment`) et `.env` (`PAYMENT_PROVIDER=stripe`) ; il demande un compte Stripe et ses clés.
 2. **Prix.** Les 22 tarifs sont **provisoires** (marqués `price_source = 'provisoire'` en base et affichés comme tels). À valider par la direction depuis `/admin/produits`.
 3. **Envoi d'e-mails.** Sans SMTP configuré, les messages sont écrits dans `data/mail/`. Renseigner `SMTP_*` dans `.env` et brancher un transport dans `src/lib/mailer.js`.
-4. **Mentions légales.** Capital social et confirmation nominative du directeur de la publication restent à compléter dans `src/config.js` (SIRET, RCS et TVA sont déjà renseignés — identité vérifiée via l'annuaire des entreprises). Les CGV sont une base de travail à faire relire.
+4. **Mentions légales.** Le montant réel du capital social (`src/config.js`, `company.capital`) reste à renseigner : c'est une mention obligatoire sur toute facture (art. 242 nonies A du CGI) et le champ affiche aujourd'hui un texte provisoire (« à confirmer ») sur chaque facture et avoir tant qu'il n'est pas corrigé. Confirmation nominative du directeur de la publication également à compléter. SIRET, RCS et TVA sont déjà renseignés — identité vérifiée via l'annuaire des entreprises. Les CGV sont une base de travail à faire relire.
 5. **Conformité DM.** Enregistrement EUDAMED, procédure de matériovigilance, suivi de lot et notices fabricant restent à mettre en place.
 6. **Disque non persistant.** Sur l'hébergement gratuit actuel, `data/dental-pacific.db` est réinitialisé à chaque déploiement. Un bouton **Télécharger une sauvegarde (.db)** existe dans `/admin/reglages` — à utiliser avant toute mise à jour du code. Passer à un plan avec disque persistant (ou une base hébergée) supprime définitivement ce risque.
 

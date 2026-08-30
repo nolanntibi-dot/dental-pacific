@@ -311,6 +311,53 @@ async function main() {
     assert.strictEqual(res.status, 302);
   });
 
+  let selfCancelledReference = "";
+
+  await check("un client peut annuler sa propre commande en attente", async () => {
+    await client.get("/catalogue");
+    const variantId = variantIdOf("OP19-STD");
+    await client.post("/panier/ajouter", { variant_id: String(variantId), qty: "1" });
+    const order = await client.post("/commande", {
+      first_name: "Sophie",
+      last_name: "Marchand",
+      company: "Cabinet d'orthodontie Marchand",
+      email: "cabinet@example.fr",
+      phone: "0143681234",
+      siret: "55210055400013",
+      rpps: "10101234567",
+      ship_recipient: "Cabinet",
+      ship_line1: "18 avenue de la République",
+      ship_postal: "75011",
+      ship_city: "Paris",
+      ship_country: "France",
+      billing_same: "1",
+      payment_method: "virement",
+      accept_cgv: "1"
+    });
+    assert.strictEqual(order.status, 302, `redirection attendue, reçu ${order.status}`);
+    selfCancelledReference = order.location.split("/").pop();
+    const before = get("SELECT status FROM orders WHERE reference = ?", selfCancelledReference).status;
+    assert.strictEqual(before, "en_attente", "un règlement par virement ne devrait pas être encaissé d'office");
+
+    const res = await client.post(`/compte/commandes/${selfCancelledReference}/annuler`);
+    assert.strictEqual(res.status, 302);
+    const after = get("SELECT status FROM orders WHERE reference = ?", selfCancelledReference).status;
+    assert.strictEqual(after, "annulee", "la commande n'a pas été annulée");
+  });
+
+  await check("l'annulation côté client émet elle aussi un avoir", async () => {
+    const order = get("SELECT * FROM orders WHERE reference = ?", selfCancelledReference);
+    const facture = get("SELECT * FROM invoices WHERE order_id = ? AND kind = 'facture'", order.id);
+    const avoir = get("SELECT * FROM invoices WHERE order_id = ? AND kind = 'avoir'", order.id);
+    assert.ok(facture, "aucune facture n'avait été émise à la commande");
+    assert.ok(avoir, "l'annulation par le client n'a pas déclenché d'avoir");
+    assert.strictEqual(avoir.total_cents, -facture.total_cents, "montant de l'avoir incohérent avec la facture");
+
+    const pdf = await client.get(`/compte/factures/${avoir.number}.pdf`);
+    assert.strictEqual(pdf.status, 200);
+    assert.ok(pdf.text.startsWith("%PDF"), "l'avoir n'est pas un PDF valide");
+  });
+
   // -------------------------------------------------------------------------
   console.log("\nÉquipe");
   const staff = makeClient();
@@ -627,6 +674,32 @@ async function main() {
     });
     const again = get("SELECT stock FROM variants WHERE id = ?", item.variant_id).stock;
     assert.strictEqual(again, after, "stock recrédité deux fois");
+  });
+
+  await check("l'annulation émet un avoir conforme et ne touche jamais la facture d'origine", async () => {
+    const order = get("SELECT * FROM orders WHERE reference = ?", orderReference);
+    const facture = get("SELECT * FROM invoices WHERE order_id = ? AND kind = 'facture'", order.id);
+    const avoir = get("SELECT * FROM invoices WHERE order_id = ? AND kind = 'avoir'", order.id);
+
+    assert.ok(facture, "la facture d'origine a disparu");
+    assert.ok(avoir, "aucun avoir émis après l'annulation");
+    assert.notStrictEqual(avoir.number, facture.number, "l'avoir réutilise le numéro de la facture");
+    assert.ok(/^AV-\d{4}-\d{5}$/.test(avoir.number), `numéro d'avoir inattendu : ${avoir.number}`);
+    assert.strictEqual(avoir.total_cents, -order.total_cents, "l'avoir ne crédite pas le montant exact de la commande");
+
+    const facturePdf = await admin.get(`/equipe/factures/${facture.number}.pdf`);
+    assert.ok(facturePdf.text.startsWith("%PDF"), "la facture d'origine n'est plus téléchargeable après l'avoir");
+
+    const avoirPdf = await admin.get(`/equipe/factures/${avoir.number}.pdf`);
+    assert.ok(avoirPdf.text.startsWith("%PDF"), "l'avoir n'est pas un PDF valide");
+
+    // Une seconde annulation (déjà couverte ci-dessus pour le stock) ne doit
+    // jamais générer un second avoir pour la même commande.
+    const avoirCount = get(
+      "SELECT COUNT(*) AS n FROM invoices WHERE order_id = ? AND kind = 'avoir'",
+      order.id
+    ).n;
+    assert.strictEqual(avoirCount, 1, "un avoir en double a été émis pour la même commande");
   });
 
   await check("déconnexion invalide la session", async () => {

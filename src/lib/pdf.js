@@ -23,7 +23,7 @@ function frDate(value) {
  * Génère la facture PDF d'une commande et renvoie le chemin du fichier.
  * `order.items` doit être fourni.
  */
-function buildInvoice({ invoice, order, items, customer }) {
+function buildInvoice({ invoice, order, items, customer, originalInvoice, reason }) {
   fs.mkdirSync(INVOICE_DIR, { recursive: true });
   const file = path.join(INVOICE_DIR, `${invoice.number}.pdf`);
   const doc = new PDFDocument({ size: "A4", margin: 48 });
@@ -32,6 +32,7 @@ function buildInvoice({ invoice, order, items, customer }) {
 
   const co = config.company;
   const isCredit = invoice.kind === "avoir";
+  const sign = isCredit ? -1 : 1;
   const pageWidth = doc.page.width - 96;
 
   // --- en-tête -------------------------------------------------------------
@@ -50,6 +51,15 @@ function buildInvoice({ invoice, order, items, customer }) {
   doc.text(`Commande : ${order.reference}`, 340, 98, { width: 206, align: "right" });
   if (invoice.due_at) {
     doc.text(`Échéance : ${frDate(invoice.due_at)}`, 340, 112, { width: 206, align: "right" });
+  }
+  if (isCredit && originalInvoice) {
+    doc.fillColor(NAVY).font("Helvetica-Bold").fontSize(9).text(
+      `Annule et remplace la facture n° ${originalInvoice.number} du ${frDate(originalInvoice.issued_at)}`,
+      340,
+      invoice.due_at ? 126 : 112,
+      { width: 206, align: "right" }
+    );
+    doc.font("Helvetica").fillColor(SLATE);
   }
 
   // --- client --------------------------------------------------------------
@@ -104,7 +114,7 @@ function buildInvoice({ invoice, order, items, customer }) {
     doc.fillColor(NAVY).text(label, cols.name, y, { width: 210 });
     doc.text(String(item.qty), cols.qty, y, { width: 40, align: "right" });
     doc.text(euros(item.unit_cents), cols.unit, y, { width: 60, align: "right" });
-    doc.text(euros(item.total_cents), cols.total, y, { width: 60, align: "right" });
+    doc.text(euros(item.total_cents * sign), cols.total, y, { width: 60, align: "right" });
     y = Math.max(y + 16, doc.y + 4);
     doc.moveTo(48, y - 4).lineTo(48 + pageWidth, y - 4).strokeColor(LINE).stroke();
   }
@@ -117,10 +127,10 @@ function buildInvoice({ invoice, order, items, customer }) {
   }
   const rightX = 330;
   const rows = [
-    ["Total HT", euros(order.subtotal_cents)],
-    order.discount_cents ? ["Remise cabinet", `- ${euros(order.discount_cents)}`] : null,
-    ["Livraison HT", euros(order.shipping_cents)],
-    [`TVA ${Math.round(config.company.vatRate * 100)} %`, euros(order.vat_cents)]
+    ["Total HT", euros(order.subtotal_cents * sign)],
+    order.discount_cents ? ["Remise cabinet", euros(-order.discount_cents * sign)] : null,
+    ["Livraison HT", euros(order.shipping_cents * sign)],
+    [`TVA ${Math.round(config.company.vatRate * 100)} %`, euros(order.vat_cents * sign)]
   ].filter(Boolean);
 
   doc.font("Helvetica").fontSize(10).fillColor(SLATE);
@@ -131,22 +141,32 @@ function buildInvoice({ invoice, order, items, customer }) {
   }
   doc.rect(rightX, y + 2, 216, 26).fill(NAVY);
   doc.fillColor("#ffffff").font("Helvetica-Bold").fontSize(11);
-  doc.text("TOTAL TTC", rightX + 8, y + 10, { width: 122, align: "left" });
-  doc.text(euros(order.total_cents), rightX + 130, y + 10, { width: 78, align: "right" });
+  doc.text(isCredit ? "TOTAL À CRÉDITER" : "TOTAL TTC", rightX + 8, y + 10, { width: 122, align: "left" });
+  doc.text(euros(order.total_cents * sign), rightX + 130, y + 10, { width: 78, align: "right" });
   y += 44;
 
   // --- mentions légales ----------------------------------------------------
   doc.font("Helvetica").fontSize(8).fillColor(SLATE);
-  const paymentLabel = paymentMethodLabel(order.payment_method);
 
-  doc.text(`Règlement : ${paymentLabel}. Statut : ${order.payment_status}.`, 48, y, { width: pageWidth });
-  doc.moveDown(0.4);
-  doc.text(
-    "En cas de retard de paiement, application de pénalités au taux de trois fois le taux d'intérêt légal " +
-      "et d'une indemnité forfaitaire pour frais de recouvrement de 40 € (art. L441-10 et D441-5 du code de commerce). " +
-      "Escompte pour paiement anticipé : néant.",
-    { width: pageWidth }
-  );
+  if (isCredit) {
+    doc.text(
+      `Avoir annulant intégralement la facture n° ${originalInvoice ? originalInvoice.number : "—"}` +
+        `${reason ? ` — motif : ${reason}` : ""}.`,
+      48,
+      y,
+      { width: pageWidth }
+    );
+  } else {
+    const paymentLabel = paymentMethodLabel(order.payment_method);
+    doc.text(`Règlement : ${paymentLabel}. Statut : ${order.payment_status}.`, 48, y, { width: pageWidth });
+    doc.moveDown(0.4);
+    doc.text(
+      "En cas de retard de paiement, application de pénalités au taux de trois fois le taux d'intérêt légal " +
+        "et d'une indemnité forfaitaire pour frais de recouvrement de 40 € (art. L441-10 et D441-5 du code de commerce). " +
+        "Escompte pour paiement anticipé : néant.",
+      { width: pageWidth }
+    );
+  }
   doc.moveDown(0.4);
   doc.text(
     "Produits réservés aux professionnels de santé. Dispositifs médicaux marqués CE — lire attentivement la notice " +

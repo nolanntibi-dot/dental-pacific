@@ -265,7 +265,7 @@ function accountOrders(ctx, { orders }) {
   return accountShell(ctx, { title: "Mes commandes", active: "orders", body });
 }
 
-function accountOrderDetail(ctx, { order, items, events, invoice, message }) {
+function accountOrderDetail(ctx, { order, items, events, invoices, message }) {
   const shipping = safeJson(order.shipping_json);
   const body = `
     ${flash(message, "success")}
@@ -311,7 +311,11 @@ function accountOrderDetail(ctx, { order, items, events, invoice, message }) {
           <div class="summary-row"><span>Livraison</span><span>${order.shipping_cents ? esc(euros(order.shipping_cents)) : "Offerte"}</span></div>
           <div class="summary-row"><span>TVA</span><span>${esc(euros(order.vat_cents))}</span></div>
           <div class="summary-row total"><span>Total TTC</span><span>${esc(euros(order.total_cents))}</span></div>
-          ${invoice ? `<a class="btn primary full-btn" style="margin-top:18px;display:block;text-align:center" href="/compte/factures/${esc(invoice.number)}.pdf">Facture ${esc(invoice.number)} (PDF)</a>` : ""}
+          ${invoices
+            .map(
+              (inv) => `<a class="btn ${inv.kind === "avoir" ? "secondary" : "primary"} full-btn" style="margin-top:10px;display:block;text-align:center" href="/compte/factures/${esc(inv.number)}.pdf">${inv.kind === "avoir" ? "Avoir" : "Facture"} ${esc(inv.number)} (PDF)</a>`
+            )
+            .join("")}
           <form method="post" action="/compte/commandes/${esc(order.reference)}/reassort" style="margin-top:12px">
             <input type="hidden" name="_csrf" value="${esc(ctx.csrfToken)}">
             <button class="btn secondary full-btn" type="submit" style="width:100%">Recommander à l'identique</button>
@@ -334,10 +338,11 @@ function accountInvoices(ctx, { invoices }) {
       <div class="bo-panel-head"><h2>Mes factures</h2></div>
       ${invoices.length
         ? `<div class="table-scroll"><table class="data-table">
-            <thead><tr><th>Numéro</th><th>Commande</th><th>Émise le</th><th>Échéance</th><th class="right">Total TTC</th><th></th></tr></thead>
+            <thead><tr><th>Type</th><th>Numéro</th><th>Commande</th><th>Émise le</th><th>Échéance</th><th class="right">Total TTC</th><th></th></tr></thead>
             <tbody>${invoices
               .map(
                 (inv) => `<tr>
+                  <td><span class="badge ${inv.kind === "avoir" ? "low" : ""}">${inv.kind === "avoir" ? "Avoir" : "Facture"}</span></td>
                   <td><strong>${esc(inv.number)}</strong></td>
                   <td><a href="/compte/commandes/${esc(inv.reference)}">${esc(inv.reference)}</a></td>
                   <td>${esc(inv.issued_at)}</td>

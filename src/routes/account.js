@@ -8,7 +8,7 @@ const auth = require("../lib/auth");
 const audit = require("../lib/audit");
 const validate = require("../lib/validate");
 const views = require("../views/account");
-const { invoicePath } = require("../lib/invoices");
+const { invoicePath, issueCreditNote } = require("../lib/invoices");
 const { requireAuth } = require("../middleware/guards");
 const { viewCtx } = require("./public");
 
@@ -77,7 +77,7 @@ router.get("/compte/commandes/:reference", (req, res, next) => {
       order,
       items: shop.orderItems(order.id),
       events: shop.orderEvents(order.id),
-      invoice: get("SELECT * FROM invoices WHERE order_id = ? ORDER BY id DESC LIMIT 1", order.id),
+      invoices: all("SELECT * FROM invoices WHERE order_id = ? ORDER BY id", order.id),
       message: validate.str(req.query.ok, { max: 200 })
     })
   );
@@ -107,7 +107,7 @@ router.post("/compte/commandes/:reference/reassort", (req, res) => {
   res.redirect(`/panier?err=${encodeURIComponent(skipped.length ? message : "")}${skipped.length ? "" : "&ok=1"}`);
 });
 
-router.post("/compte/commandes/:reference/annuler", (req, res) => {
+router.post("/compte/commandes/:reference/annuler", async (req, res) => {
   const order = get(
     "SELECT * FROM orders WHERE reference = ? AND user_id = ?",
     validate.str(req.params.reference, { max: 40 }),
@@ -122,7 +122,13 @@ router.post("/compte/commandes/:reference/annuler", (req, res) => {
   shop.releaseOrderStock(order, req.user.id);
   run("UPDATE orders SET status = 'annulee', updated_at = datetime('now') WHERE id = ?", order.id);
   shop.addOrderEvent(order.id, "Commande annulée par le client", "", req.user.id);
-  audit.log(req, "commande_annulee_client", { target: order.reference });
+
+  const credit = await issueCreditNote(order, {
+    reason: "Annulation par le client",
+    authorId: req.user.id
+  });
+
+  audit.log(req, "commande_annulee_client", { target: order.reference, detail: credit ? credit.number : "" });
 
   res.redirect(`/compte/commandes/${order.reference}?ok=${encodeURIComponent("Commande annulée. Le stock a été recrédité.")}`);
 });

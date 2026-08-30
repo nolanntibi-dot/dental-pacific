@@ -539,6 +539,7 @@ router.post("/admin/reglages", (req, res) => {
   text("contact_phone", 40);
   text("order_prefix", 8);
   text("invoice_prefix", 8);
+  text("avoir_prefix", 8);
 
   setSetting("shipping_standard_cents", validate.priceToCents(req.body.shipping_standard, { label: "Frais de port" }));
   setSetting("free_shipping_threshold_cents", validate.priceToCents(req.body.free_shipping_threshold, { label: "Le franco" }));

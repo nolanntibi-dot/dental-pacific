@@ -576,7 +576,7 @@ function checkoutPage(ctx, { summary, prefill, error, simulationMode }) {
   return layout(ctx, { title: "Valider ma commande", body, scripts: ["/assets/js/checkout.js"] });
 }
 
-function confirmationPage(ctx, { order, items, invoice }) {
+function confirmationPage(ctx, { order, items, invoices }) {
   const body = `
   <main class="main">
     <div class="page-wrap narrow">
@@ -615,7 +615,11 @@ function confirmationPage(ctx, { order, items, invoice }) {
       </div>
 
       <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:24px">
-        ${invoice ? `<a class="btn primary" href="/commande/${esc(order.reference)}/facture.pdf">Télécharger la facture PDF</a>` : ""}
+        ${invoices
+          .map(
+            (inv) => `<a class="btn ${inv.kind === "avoir" ? "secondary" : "primary"}" href="/commande/${esc(order.reference)}/facture.pdf?numero=${esc(inv.number)}">${inv.kind === "avoir" ? "Télécharger l'avoir" : "Télécharger la facture"} PDF</a>`
+          )
+          .join("")}
         ${order.user_id
           ? `<a class="btn secondary" href="/compte/commandes/${esc(order.reference)}">Suivre ma commande</a>`
           : ""}

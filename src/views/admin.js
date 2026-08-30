@@ -413,6 +413,7 @@ function settings(ctx, { settings, gdprRequests, message }) {
               <label class="field">Franco de port à partir de (€ HT)<input name="free_shipping_threshold" value="${(Number(settings.free_shipping_threshold_cents) / 100).toFixed(2)}"></label>
               <label class="field">Préfixe commande<input name="order_prefix" value="${s("order_prefix")}"></label>
               <label class="field">Préfixe facture<input name="invoice_prefix" value="${s("invoice_prefix")}"></label>
+              <label class="field">Préfixe avoir<input name="avoir_prefix" value="${s("avoir_prefix")}"></label>
               <label class="field">Seuil d'alerte stock par défaut<input type="number" name="low_stock_alert" value="${s("low_stock_alert")}"></label>
             </div>
             <label class="field inline">

@@ -222,12 +222,29 @@ function nextOrderReference() {
   return `${prefix}-${year}-${seq}`;
 }
 
-function nextInvoiceNumber() {
-  const prefix = getSetting("invoice_prefix") || "FA";
+/**
+ * Numéro de pièce comptable suivant pour un préfixe donné (facture ou avoir),
+ * chacun sa série continue et sans trou par année civile. Basé sur le plus
+ * grand numéro déjà attribué (pas un COUNT) : une pièce supprimée ou un
+ * avoir dans une série séparée ne fait jamais reculer ni sauter la suite.
+ */
+function nextDocumentNumber(prefix) {
   const year = new Date().getFullYear();
-  const row = get("SELECT COUNT(*) AS n FROM invoices WHERE number LIKE ?", `${prefix}-${year}-%`);
-  const seq = String((row ? row.n : 0) + 1).padStart(5, "0");
+  const like = `${prefix}-${year}-%`;
+  const row = get(
+    "SELECT MAX(CAST(substr(number, -5) AS INTEGER)) AS maxSeq FROM invoices WHERE number LIKE ?",
+    like
+  );
+  const seq = String((row && row.maxSeq ? row.maxSeq : 0) + 1).padStart(5, "0");
   return `${prefix}-${year}-${seq}`;
+}
+
+function nextInvoiceNumber() {
+  return nextDocumentNumber(getSetting("invoice_prefix") || "FA");
+}
+
+function nextAvoirNumber() {
+  return nextDocumentNumber(getSetting("avoir_prefix") || "AV");
 }
 
 /**
@@ -404,6 +421,7 @@ module.exports = {
   lowStockVariants,
   nextOrderReference,
   nextInvoiceNumber,
+  nextAvoirNumber,
   createOrderFromCart,
   addOrderEvent,
   orderItems,

@@ -63,6 +63,7 @@ const DEFAULT_SETTINGS = {
   vat_rate: "0.20",
   order_prefix: "DP",
   invoice_prefix: "FA",
+  avoir_prefix: "AV",
   low_stock_alert: "3",
   contact_email: "dental-pacific@neuf.fr",
   contact_phone: "+33 1 43 68 00 00",

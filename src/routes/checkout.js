@@ -3,7 +3,7 @@
 const fs = require("fs");
 const express = require("express");
 const config = require("../config");
-const { get, run } = require("../db");
+const { all, get, run } = require("../db");
 const shop = require("../lib/shop");
 const payments = require("../lib/payments");
 const validate = require("../lib/validate");
@@ -248,12 +248,12 @@ router.get("/commande/confirmation/:reference", (req, res, next) => {
     return res.redirect(`/suivi-commande?ref=${encodeURIComponent(order.reference)}`);
   }
 
-  const invoice = get("SELECT * FROM invoices WHERE order_id = ? ORDER BY id DESC LIMIT 1", order.id);
+  const invoices = all("SELECT * FROM invoices WHERE order_id = ? ORDER BY id", order.id);
   res.send(
     views.confirmationPage(viewCtx(req, res), {
       order,
       items: shop.orderItems(order.id),
-      invoice
+      invoices
     })
   );
 });
@@ -268,7 +268,10 @@ router.get("/commande/:reference/facture.pdf", (req, res, next) => {
     return res.redirect(`/suivi-commande?ref=${encodeURIComponent(order.reference)}`);
   }
 
-  const invoice = get("SELECT * FROM invoices WHERE order_id = ? ORDER BY id DESC LIMIT 1", order.id);
+  const requestedNumber = validate.str(req.query.numero, { max: 40 });
+  const invoice = requestedNumber
+    ? get("SELECT * FROM invoices WHERE order_id = ? AND number = ?", order.id, requestedNumber)
+    : get("SELECT * FROM invoices WHERE order_id = ? ORDER BY id DESC LIMIT 1", order.id);
   if (!invoice) return next();
 
   const file = invoicePath(invoice);
