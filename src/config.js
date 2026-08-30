@@ -100,6 +100,8 @@ module.exports = {
     rcs: "RCS Créteil 479 774 291",
     vatNumber: "FR25479774291",
     vatRate: 0.20,
-    capital: "Capital social — à confirmer"
+    // Capital social vérifié via l'annuaire des entreprises (societe.com,
+    // recoupé avec une seconde source) au SIREN 479 774 291.
+    capital: "50 000 €"
   }
 };
