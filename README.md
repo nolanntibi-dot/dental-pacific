@@ -47,9 +47,13 @@ npm run check
 | Client validé | `cabinet@example.fr` | `CabinetDP!2026` | `/compte` — remise 5 %, règlement à 30 j |
 | Client en attente | `nouveau-cabinet@example.fr` | `ProspectDP!2026` | `/compte` — compte à valider par l'équipe |
 
-> **À faire avant toute mise en ligne :** changer ces quatre mots de passe et
-> renseigner `SESSION_SECRET` dans `.env`. Le serveur refuse de démarrer en
-> production sans secret de session.
+> Ces quatre comptes n'existent qu'en local et sur les environnements de test
+> (`--demo`) : en production (`NODE_ENV=production`), seul le compte
+> direction est amorcé, avec un mot de passe **généré automatiquement**
+> (`BOOTSTRAP_ADMIN_PASSWORD`, à récupérer dans les variables d'environnement
+> de l'hébergeur) — les trois autres ne sont jamais créés. Il reste
+> nécessaire de renseigner `SESSION_SECRET` dans `.env` : le serveur refuse de
+> démarrer en production sans secret de session.
 
 ## Ce que fait chaque espace
 
@@ -164,10 +168,15 @@ signalés explicitement dans l'interface plutôt que masqués :
 
 1. **Paiement réel.** Le mode `simulation` enregistre et facture la commande sans aucun flux bancaire. Le branchement Stripe est prévu dans `src/lib/shop.js` (`processPayment`) et `.env` (`PAYMENT_PROVIDER=stripe`) ; il demande un compte Stripe et ses clés.
 2. **Prix.** Les 22 tarifs sont **provisoires** (marqués `price_source = 'provisoire'` en base et affichés comme tels). À valider par la direction depuis `/admin/produits`.
-3. **Envoi d'e-mails.** Sans SMTP configuré, les messages sont écrits dans `data/mail/`. Renseigner `SMTP_*` dans `.env` et brancher un transport dans `src/lib/mailer.js`.
-4. **Mentions légales.** SIRET, RCS, TVA et désormais le capital social (50 000 €) sont renseignés dans `src/config.js` — identité vérifiée via l'annuaire des entreprises (recoupé sur deux sources indépendantes). Reste la confirmation nominative du directeur de la publication. Les CGV sont une base de travail à faire relire.
-5. **Conformité DM.** Enregistrement EUDAMED, procédure de matériovigilance, suivi de lot et notices fabricant restent à mettre en place.
-6. **Disque non persistant.** Sur l'hébergement gratuit actuel, `data/dental-pacific.db` est réinitialisé à chaque déploiement. Un bouton **Télécharger une sauvegarde (.db)** existe dans `/admin/reglages` — à utiliser avant toute mise à jour du code. Passer à un plan avec disque persistant (ou une base hébergée) supprime définitivement ce risque.
+3. **Stocks.** Les quantités en base sont celles de la démo, pas l'inventaire réel. À saisir depuis `/equipe/stock`.
+4. **Envoi d'e-mails.** Sans SMTP configuré, les messages sont écrits dans `data/mail/`. Renseigner `SMTP_*` dans `.env` et brancher un transport dans `src/lib/mailer.js`.
+5. **Mentions légales.** SIRET, RCS, TVA, capital social (50 000 €) et directeur de la publication (le président en exercice) sont renseignés dans `src/config.js` — identité vérifiée via l'annuaire des entreprises, recoupée sur plusieurs sources indépendantes. Les CGV restent une base de travail à faire relire par un conseil juridique.
+6. **Conformité DM.** Enregistrement EUDAMED, procédure de matériovigilance, suivi de lot et notices fabricant restent à mettre en place — ce sont des démarches réglementaires, pas des lignes de code.
+7. **Facturation électronique (réforme 2026-2027).** Les factures PDF actuelles restent pleinement valables aujourd'hui. À anticiper : obligation de pouvoir *recevoir* des factures électroniques pour toutes les entreprises au 1ᵉʳ septembre 2026, puis d'en *émettre* au format structuré via une plateforme agréée pour les petites entreprises au 1ᵉʳ septembre 2027.
+8. **Disque non persistant.** Sur l'hébergement gratuit actuel, `data/dental-pacific.db` est réinitialisé à chaque déploiement. Un bouton **Télécharger une sauvegarde (.db)** existe dans `/admin/reglages` — à utiliser avant toute mise à jour du code. Passer à un plan avec disque persistant (ou une base hébergée) supprime définitivement ce risque **et devient nécessaire dès la première vraie commande**, pour ne jamais perdre de données client.
+9. **Nom de domaine et niveau de service.** Le site est sur le sous-domaine gratuit `*.onrender.com`, qui se met en veille après inactivité (jusqu'à 50 s de délai sur la première requête). Un nom de domaine propre et un plan payant sont à prévoir pour de vrais clients.
+10. **Supervision.** Aucune alerte n'est en place si le site tombe ou qu'un paiement échoue silencieusement — à brancher (ex. UptimeRobot, Sentry) une fois un plan payant et/ou un SMTP en place.
+11. **Comptes réels.** Les comptes de démonstration (`equipe@dental-pacific.fr`, `cabinet@example.fr`, `nouveau-cabinet@example.fr`) ne sont plus créés automatiquement en production (`NODE_ENV=production`, sans `--demo`) — seul le compte direction (mot de passe généré, voir `.env`) est amorcé. Les vrais comptes de l'équipe sont à créer depuis `/admin/utilisateurs` ; les vrais clients s'inscrivent eux-mêmes ou sont importés.
 
 ## Scripts
 

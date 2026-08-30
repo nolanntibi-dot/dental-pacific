@@ -37,14 +37,14 @@ function mentions(ctx) {
         IDENTITY,
         `Forme juridique : société par actions simplifiée (SAS). ${esc(co.rcs)}.`,
         `Contact : <a href="mailto:${esc(co.email)}">${esc(co.email)}</a> — ${esc(co.phone)}.`,
-        "Directeur de la publication : le président de Dental Pacific.",
-        "<strong>À compléter avant mise en ligne :</strong> le capital social (non public) et la confirmation nominative du directeur de la publication."
+        `Directeur de la publication : ${esc(co.publicationDirector)}, président de Dental Pacific.`
       ]
     },
     {
       title: "Hébergement",
       paragraphs: [
-        "Le site est hébergé sur l'infrastructure choisie par Dental Pacific. Les coordonnées complètes de l'hébergeur (raison sociale, adresse, téléphone) doivent figurer ici avant la mise en ligne, conformément à l'article 6 III de la loi n° 2004-575 pour la confiance dans l'économie numérique."
+        "Render Services, Inc. — 525 Brannan St Ste 300, San Francisco, CA 94107, États-Unis — " +
+          "<a href=\"https://render.com\" target=\"_blank\" rel=\"noopener noreferrer\">render.com</a>."
       ]
     },
     {

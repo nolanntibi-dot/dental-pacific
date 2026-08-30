@@ -86,6 +86,12 @@ function assetPath(file) {
 
 const RESET = process.argv.includes("--reset");
 const DEMO = process.argv.includes("--demo") || RESET;
+// En production, les comptes autres que la direction (mot de passe généré,
+// voir config.bootstrapAdmin) ne sont créés qu'avec --demo explicite : leurs
+// identifiants sont fixes et documentés publiquement (README), donc sans
+// aucune valeur en exploitation réelle — les recréer par défaut sur la base
+// de production reviendrait à publier des accès valides.
+const SEED_DEMO_ACCOUNTS = DEMO || !config.isProd;
 
 function main() {
   migrate();
@@ -263,42 +269,44 @@ function seedAccounts() {
     profession: "Direction"
   });
 
-  ensure("employe", {
-    email: "equipe@dental-pacific.fr",
-    password: "EquipeDP!2026",
-    role: "employe",
-    first_name: "Camille",
-    last_name: "Renard",
-    profession: "Service client"
-  });
+  if (SEED_DEMO_ACCOUNTS) {
+    ensure("employe", {
+      email: "equipe@dental-pacific.fr",
+      password: "EquipeDP!2026",
+      role: "employe",
+      first_name: "Camille",
+      last_name: "Renard",
+      profession: "Service client"
+    });
 
-  ensure("client", {
-    email: "cabinet@example.fr",
-    password: "CabinetDP!2026",
-    role: "client",
-    status: "actif",
-    verified: true,
-    first_name: "Sophie",
-    last_name: "Marchand",
-    phone: "01 43 68 12 34",
-    company: "Cabinet d'orthodontie Marchand",
-    siret: "55210055400013",
-    rpps: "10101234567",
-    profession: "Orthodontiste",
-    payment_terms: "30j",
-    discount_rate: 0.05
-  });
+    ensure("client", {
+      email: "cabinet@example.fr",
+      password: "CabinetDP!2026",
+      role: "client",
+      status: "actif",
+      verified: true,
+      first_name: "Sophie",
+      last_name: "Marchand",
+      phone: "01 43 68 12 34",
+      company: "Cabinet d'orthodontie Marchand",
+      siret: "55210055400013",
+      rpps: "10101234567",
+      profession: "Orthodontiste",
+      payment_terms: "30j",
+      discount_rate: 0.05
+    });
 
-  ensure("prospect", {
-    email: "nouveau-cabinet@example.fr",
-    password: "ProspectDP!2026",
-    role: "client",
-    status: "en_attente",
-    first_name: "Luc",
-    last_name: "Baptiste",
-    company: "Centre dentaire Bastille",
-    profession: "Chirurgien-dentiste"
-  });
+    ensure("prospect", {
+      email: "nouveau-cabinet@example.fr",
+      password: "ProspectDP!2026",
+      role: "client",
+      status: "en_attente",
+      first_name: "Luc",
+      last_name: "Baptiste",
+      company: "Centre dentaire Bastille",
+      profession: "Chirurgien-dentiste"
+    });
+  }
 
   const client = created.client;
   if (client && !get("SELECT id FROM addresses WHERE user_id = ?", client.id)) {

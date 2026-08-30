@@ -86,8 +86,9 @@ module.exports = {
   },
   company: {
     // Identité légale reprise de l'annuaire des entreprises (SIREN 479 774 291,
-    // établissement 47977429100013) — à confirmer par la direction avant mise
-    // en ligne définitive, notamment le capital social qui n'est pas public.
+    // établissement 47977429100013), capital social et président vérifiés
+    // par recoupement de plusieurs sources — à reconfirmer si la direction
+    // dispose de sources internes plus à jour (Kbis récent, PV d'AG...).
     name: "Dental Pacific",
     legalName: "Dental Pacific SAS",
     address: "4 bis rue des Bordeaux",
@@ -102,6 +103,9 @@ module.exports = {
     vatRate: 0.20,
     // Capital social vérifié via l'annuaire des entreprises (societe.com,
     // recoupé avec une seconde source) au SIREN 479 774 291.
-    capital: "50 000 €"
+    capital: "50 000 €",
+    // Président en exercice, vérifié via le même annuaire (Kbis) — directeur
+    // de la publication au sens de la LCEN.
+    publicationDirector: "Gérard Tibi"
   }
 };
